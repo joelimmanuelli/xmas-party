@@ -168,8 +168,9 @@ a.btn,a.add{display:inline-block;text-decoration:none}
   .food [data-f="note"]{grid-column:1 / -1}
 }
 
-/* removed sections: Games, Food and Worship (an old Food or Worship share link shows a short note) */
-#sec-games{display:none!important}
+/* removed sections: Schedule, Games, Food, Worship and To decide (an old Food or Worship share link shows a short note).
+   The three schedule slots stay in the database: they set the deck's order and the Sharing slide's text. */
+#sec-schedule,#sec-games,#sec-todo{display:none!important}
 #sec-food > :not(.gone-note), #sec-worship > :not(.gone-note){display:none!important}
 .gone-note{margin:40px 0;font-size:1.1rem;opacity:.8}
 /* gifts */
@@ -306,10 +307,8 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 <div class="tabs">
   <div class="wrap">
     <nav aria-label="Sections" role="tablist">
-      <button class="tab" type="button" role="tab" data-go="schedule" aria-controls="sec-schedule">Schedule</button>
       <button class="tab" type="button" role="tab" data-go="game" aria-controls="sec-game">Who Wrote This?</button>
       <button class="tab" type="button" role="tab" data-go="gifts" aria-controls="sec-gifts">Gift exchange</button>
-      <button class="tab" type="button" role="tab" data-go="todo" aria-controls="sec-todo">To decide</button>
     </nav>
     <button class="btn-party" type="button" id="open-deck">Deck</button>
   </div>
@@ -1161,12 +1160,12 @@ function closeDeck() {
   try { if (wake) { wake.release(); wake = null; } } catch (e) {}
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
 }
-const TABS = ['schedule', 'game', 'gifts', 'todo'];
-let curTab = 'schedule';
+const TABS = ['game', 'gifts'];
+let curTab = 'game';
 function showTab(name) {
   // an old Food or Worship share link shows only that (now retired) section, never the plan
   if (ONLY) { $$('main section[id^="sec-"]').forEach(x => x.classList.toggle('on', x.id === 'sec-' + ONLY)); curTab = ONLY; return; }
-  curTab = TABS.includes(name) ? name : 'schedule';
+  curTab = TABS.includes(name) ? name : 'game';
   TABS.forEach(t => { $('#sec-' + t).classList.toggle('on', t === curTab); const b = $('[data-go="' + t + '"]'); b.setAttribute('aria-selected', t === curTab); b.tabIndex = t === curTab ? 0 : -1; });
 }
 function goTab(name) { if (ONLY) return; showTab(name); try { if (location.hash !== '#' + curTab) location.hash = curTab; } catch (e) {} scrollTo({ top: 0, behavior: 'auto' }); }
