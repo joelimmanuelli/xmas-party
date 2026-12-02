@@ -862,7 +862,7 @@ function renderDeck() {
   drawSlide(); tick();
 }
 /* ---------- number draw: an elf shakes the tree and a bauble drops with a number ----------
-   R draws, Shift+R starts over. Drawn numbers are kept on this computer, so a reload keeps them. */
+   R draws, Shift+R puts every number back. Drawn numbers are kept on this computer, so a reload keeps them. */
 let deckBare = false, drawUI = null;
 const DRAW_KEY = 'xmas_draw_v1';
 const ELF_SVG = '<svg class="elf-svg" viewBox="0 0 60 92" aria-hidden="true"><path d="M23 73 v8 h6 v-8" fill="#D9452E" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M31 73 v8 h6 v-8" fill="#D9452E" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M29 80 v5 h-11 q-6 0 -7 -6 q2 3 5 1 q1 1 3 1 q-1 -2 1 -2 h9z" fill="#2F7D4F" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M31 80 v5 h11 q6 0 7 -6 q-2 3 -5 1 q-1 1 -3 1 q1 -2 -1 -2 h-9z" fill="#2F7D4F" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="18" cy="63" rx="3.6" ry="6" fill="#2F7D4F" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="42" cy="63" rx="3.6" ry="6" fill="#2F7D4F" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 57 h20 v14 q0 3 -3 3 h-14 q-3 0 -3 -3z" fill="#2F7D4F" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M24 57 l6 8 l6 -8" fill="#fff" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M19 55 q11 5 22 0 v4 q-11 5 -22 0z" fill="#D9452E" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M34 59 v9 h4 v-10" fill="#D9452E" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M16.5 39 l-10 -8 q1 12 8 18z" fill="#F1C6A1" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M43.5 39 l10 -8 q-1 12 -8 18z" fill="#F1C6A1" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M15 35 q0 22 15 22 q15 0 15 -22z" fill="#F1C6A1" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="24.5" cy="43" r="1.7" fill="#2F4A4C"/><circle cx="35.5" cy="43" r="1.7" fill="#2F4A4C"/><path d="M28.6 47 h2.8" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"/><path d="M24 50 q6 5.5 12 0" fill="none" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M15 35 q0 -24 17 -30 q10 -3 14.5 1.5 q-3.5 11 -1.5 28.5z" fill="#D9452E" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="47" cy="6" r="4.6" fill="#fff" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
@@ -934,7 +934,7 @@ addEventListener('resize', () => { if (drawUI && !drawUI.busy) placeDraw(); });
 function drawText() {
   const u = drawUI; if (!u) return;
   const left = u.max - u.st.drawn.length;
-  u.hint.textContent = left ? 'Press R to shake the tree · ' + left + ' of ' + u.max + ' numbers left' : 'Every number has been drawn!';
+  u.hint.textContent = left ? left + ' of ' + u.max + ' numbers left' : 'Every number has been drawn!';
   u.chips.textContent = '';
   u.st.drawn.forEach((n, i) => { const c = h('span', 'chip', String(n)); c.style.background = BB_COLS[u.st.gone[i] % BB_COLS.length]; u.chips.appendChild(c); });
 }
@@ -1003,8 +1003,6 @@ async function doDraw() {
 function resetDraw() {
   const u = drawUI; if (!u || u.busy) return;
   if (!u.st.drawn.length) return;
-  if (!resetDraw.armed) { resetDraw.armed = true; u.hint.textContent = 'Press Shift+R again to put every number back on the tree'; setTimeout(() => { resetDraw.armed = false; drawText(); }, 3000); return; }
-  resetDraw.armed = false;
   try { localStorage.removeItem(DRAW_KEY); } catch (e) {}
   drawUI = null; drawSlide();
 }
