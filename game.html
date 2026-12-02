@@ -303,6 +303,8 @@ const txt = v => (v == null ? '' : String(v)).trim();
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const HOST = location.hash === '#host';
+// inside the party deck the baby Jesus opening is its own slide, so the game goes straight to the QR code
+const IN_DECK = window.parent !== window;
 const MAX_ENTRIES = 1, MAX_CHARS = 160;  // one baby photo each
 if (HOST) document.body.classList.add('tv');
 
@@ -577,6 +579,7 @@ function timerBar() { const t = h('div', 'timer'); t.appendChild(h('i')); return
 /* ---------- the opening: baby Jesus, before anyone adds a photo ----------
    KJV text (public domain). Flow: opening page (no game, or phase intro) -> lobby (QR code) -> play.
    The TV opens on it; the right arrow brings up the QR code. Clear and start over comes back here; Play again skips it. */
+let skipping = false;
 const VERSE_INTRO = { t: 'For unto you is born this day in the city of David a Saviour, which is Christ the Lord. And this shall be a sign unto you; Ye shall find the babe wrapped in swaddling clothes, lying in a manger.', ref: 'Luke 2:11–12' };
 function verseView(v) { const b = h('blockquote', 'verse'); b.appendChild(h('p', '', '“' + v.t + '”')); b.appendChild(h('cite', '', v.ref)); return b; }
 // the nativity line drawing Joel supplied, traced to a vector so it stays sharp on a big TV
@@ -1247,6 +1250,11 @@ function hostRender() {
   setScene(phase === 'lobby' || phase === 'done' ? 'full' : 'none');
   if (phase !== 'done') Confetti.rain(false);
   // the TV opens on the baby Jesus page; the right arrow then brings up the QR code
+  if (IN_DECK && (phase === 'start' || phase === 'intro')) {
+    syncElves([]); Sound.theme(null);
+    if (!skipping) { skipping = true; (phase === 'intro' ? goPhase(null, 'intro', { phase: 'lobby' }) : newGame(null, 'lobby')).finally(() => { skipping = false; }); }
+    return show('opening-' + (st.gid || 'none'), w => w.appendChild(h('p', 'lead', 'Getting the game ready…')));
+  }
   if (phase === 'start') { syncElves([]); Sound.theme(null); return show('in-start', w => hostIntro(w)); }
   if (phase === 'intro') { syncElves([]); Sound.theme(null); return show('in-' + st.gid, w => hostIntro(w)); }
   if (phase === 'lobby') { Sound.theme('lobby'); return show('lobby-' + st.gid, w => hostLobby(w)); }
@@ -1300,7 +1308,7 @@ function hostLobby(w) {
   maxq.addEventListener('change', () => { const st = game().st; db.set(STATE, { ...st, maxq: maxq.value === 'all' ? 0 : Number(maxq.value) }).catch(() => {}); });
   resetB.addEventListener('click', () => {
     if (armed !== 'reset') { armed = 'reset'; resetB.textContent = 'Tap again to clear everyone'; setTimeout(() => { if (armed === 'reset') { armed = ''; resetB.textContent = 'Clear and start over'; } }, 3500); return; }
-    armed = ''; newGame(resetB, 'intro');
+    armed = ''; newGame(resetB, IN_DECK ? 'lobby' : 'intro');
   });
   startB.addEventListener('click', () => startGame(startB));
   let first = true;
