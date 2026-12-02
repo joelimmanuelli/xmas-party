@@ -230,6 +230,24 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 .d-lyrics.xlong{font-size:clamp(1rem,3vmin,2rem)}
 .d-rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:clamp(4px,1.2vmin,12px);font-size:clamp(1.05rem,3vmin,1.95rem);line-height:1.3;font-weight:400;max-width:34em;text-align:left}
 .d-rules li{display:flex;gap:.5em;align-items:baseline}
+.slide-inner.at-top{margin:0 auto auto}
+.draw-stage{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.dtree{position:absolute;transform-origin:50% 100%}
+.dtree svg{width:100%;height:100%;display:block;overflow:visible}
+.delf{position:absolute;left:0;transform-origin:50% 100%}
+.delf svg{width:100%;height:100%;display:block}
+@keyframes waddle{from{transform:rotate(-7deg) translateY(0)}to{transform:rotate(7deg) translateY(-4%)}}
+.delf.walking svg{animation:waddle .26s ease-in-out infinite alternate;transform-origin:50% 95%}
+.dball{position:absolute;border-radius:50%;border:2px solid #2F4A4C;box-shadow:inset -4px -5px 0 rgba(0,0,0,.12)}
+.dresult{position:absolute;text-align:center;opacity:0;transition:opacity .3s}
+.dresult.show{opacity:1}
+.dres-lbl{margin:0 0 .4em;font-weight:700;font-size:clamp(.85rem,2.4vmin,1.5rem);letter-spacing:.22em;text-transform:uppercase;color:var(--teal2)}
+.dres-ball{border-radius:50%;display:grid;place-items:center;font:400 clamp(3rem,16vmin,11rem)/1 "Caveat Brush",var(--font-display);border:4px solid #2F4A4C;box-shadow:inset -10px -12px 0 rgba(0,0,0,.12),0 18px 40px rgba(47,95,90,.25);position:relative}
+.dres-ball::before{content:"";position:absolute;top:-9%;left:50%;width:18%;height:11%;transform:translateX(-50%);background:#C9A24A;border:3px solid #2F4A4C;border-radius:4px}
+.draw-hint{margin:0}
+.draw-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:900px;min-height:1px}
+.draw-chips .chip{width:clamp(26px,4vmin,42px);height:clamp(26px,4vmin,42px);border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:clamp(.8rem,2vmin,1.15rem);color:#2F4A4C;border:2px solid #2F4A4C}
+@media (prefers-reduced-motion: reduce){.delf.walking svg{animation:none}}
 .d-two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(14px,3.5vmin,48px);width:100%;align-items:stretch;text-align:left}
 .d-two.one{grid-template-columns:minmax(0,1fr);max-width:34em}
 .d-sec{background:rgba(255,255,255,.55);border-radius:18px;padding:clamp(12px,2.6vmin,32px)}
@@ -348,6 +366,7 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
       <div class="gift-top">
         <label class="fact"><span>Budget</span><input class="f" id="gifts-budget" data-path="plan/gifts" data-f="budget" placeholder="e.g. $20"></label>
         <label class="fact"><span>Rules (shown in the deck)</span><textarea class="f" rows="3" id="gifts-rules" data-path="plan/gifts" data-f="rules" placeholder="How the exchange works"></textarea></label>
+        <label class="fact"><span>Numbers in the draw</span><input class="f" id="gifts-drawmax" data-path="plan/gifts" data-f="drawMax" inputmode="numeric" placeholder="22"></label>
         <label class="fact gift-pitch"><span>Gift pitch (its own box in the deck)</span><textarea class="f" rows="2" id="gifts-pitch" data-path="plan/gifts" data-f="pitch" placeholder="e.g. When your gift is opened, give a 30-second pitch. A line ending in ? shows big."></textarea></label>
       </div>
       <h3>Who's in</h3>
@@ -816,6 +835,7 @@ function buildSlides() {
   for (const s of slots) {
     list.push({ key: 'slot-' + s.id, type: 'slot', slot: s, label: txt(s.title) + (fmtTime(s.start) ? ' at ' + fmtTime(s.start) : '') });
     if (s.deck === 'games') games.forEach((g, i) => list.push({ key: 'game-' + g.id, type: 'game', slot: s, game: g, n: i + 1, of: games.length, label: 'Game: ' + txt(g.name) }));
+    if (s.deck === 'gifts') list.push({ key: 'draw-' + s.id, type: 'draw', slot: s, label: 'Number draw' });
     if (s.deck === 'gifts' && order.length) list.push({ key: 'order-' + s.id, type: 'order', slot: s, order, label: 'Picking order' });
     if (s.deck === 'worship') setList().forEach((g, i, all) => {
       const verses = txt(g.lyrics).split(/\n\s*\n/).map(v => v.trim()).filter(Boolean);
@@ -837,6 +857,154 @@ function renderDeck() {
   curIdx = i; curKey = slides[i].key;
   drawSlide(); tick();
 }
+/* ---------- number draw: an elf shakes the tree and a bauble drops with a number ----------
+   R draws, Shift+R starts over. Drawn numbers are kept on this computer, so a reload keeps them. */
+let deckBare = false, drawUI = null;
+const DRAW_KEY = 'xmas_draw_v1';
+const ELF_SVG = '<svg class="elf-svg" viewBox="0 0 60 92" aria-hidden="true"><path d="M23 73 v8 h6 v-8" fill="#D9452E" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M31 73 v8 h6 v-8" fill="#D9452E" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M29 80 v5 h-11 q-6 0 -7 -6 q2 3 5 1 q1 1 3 1 q-1 -2 1 -2 h9z" fill="#2F7D4F" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M31 80 v5 h11 q6 0 7 -6 q-2 3 -5 1 q-1 1 -3 1 q1 -2 -1 -2 h-9z" fill="#2F7D4F" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="18" cy="63" rx="3.6" ry="6" fill="#2F7D4F" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="42" cy="63" rx="3.6" ry="6" fill="#2F7D4F" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 57 h20 v14 q0 3 -3 3 h-14 q-3 0 -3 -3z" fill="#2F7D4F" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M24 57 l6 8 l6 -8" fill="#fff" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M19 55 q11 5 22 0 v4 q-11 5 -22 0z" fill="#D9452E" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M34 59 v9 h4 v-10" fill="#D9452E" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M16.5 39 l-10 -8 q1 12 8 18z" fill="#F1C6A1" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M43.5 39 l10 -8 q-1 12 -8 18z" fill="#F1C6A1" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M15 35 q0 22 15 22 q15 0 15 -22z" fill="#F1C6A1" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="24.5" cy="43" r="1.7" fill="#2F4A4C"/><circle cx="35.5" cy="43" r="1.7" fill="#2F4A4C"/><path d="M28.6 47 h2.8" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-width="2"/><path d="M24 50 q6 5.5 12 0" fill="none" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M15 35 q0 -24 17 -30 q10 -3 14.5 1.5 q-3.5 11 -1.5 28.5z" fill="#D9452E" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="47" cy="6" r="4.6" fill="#fff" stroke="#2F4A4C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const BB_COLS = ['#E8553E', '#E2B452', '#2F9E8A', '#FFFFFF', '#7A5AA8', '#C2185B'];
+function drawMax() { const n = parseInt(txt(S.gifts.drawMax), 10); return n >= 2 && n <= 60 ? n : 22; }
+function loadDraw(max) {
+  let st = null; try { st = JSON.parse(localStorage.getItem(DRAW_KEY) || 'null'); } catch (e) {}
+  if (!st || st.max !== max || !Array.isArray(st.drawn) || !Array.isArray(st.gone)) st = { max, drawn: [], gone: [] };
+  return st;
+}
+function saveDraw(st) { try { localStorage.setItem(DRAW_KEY, JSON.stringify(st)); } catch (e) {} }
+// spread n baubles over the tree, row by row, wider rows lower down
+function baubleSpots(n) {
+  const hw = y => (y - 22) / 228 * 92;
+  for (let gap = 46; gap > 8; gap -= 1) {
+    const out = []; let row = 0;
+    for (let y = 62; y <= 232; y += gap * 0.78, row++) {
+      const span = hw(y) * 1.62, m = Math.max(1, Math.floor(span / gap) + 1);
+      for (let k = 0; k < m; k++) out.push([100 + (m === 1 ? 0 : -span / 2 + span * k / (m - 1)) + (row % 2 ? gap * 0.18 : 0), y]);
+    }
+    if (out.length >= n) {
+      // too many spots: drop the extras evenly so the tree still looks full
+      const keep = []; for (let i = 0; i < n; i++) keep.push(out[Math.floor(i * out.length / n)]);
+      return keep;
+    }
+  }
+  return [];
+}
+function treeSVG(n, gone) {
+  const tier = (top, base, half) => `<path d="M100 ${top} L${100 + half} ${base} L${100 - half} ${base}Z" fill="#2E4F4B"/>
+    <path d="M${100 - half * 0.78} ${base - 5} Q100 ${base - 22} ${100 + half * 0.78} ${base - 5} Q100 ${base + 3} ${100 - half * 0.78} ${base - 5}Z" fill="#fff"/>`;
+  const bbs = baubleSpots(n).map(([x, y], i) => `<g class="bb" data-i="${i}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"${gone.includes(i) ? ' style="visibility:hidden"' : ''}>
+    <rect x="-2.6" y="-11" width="5.2" height="4.4" rx="1" fill="#C9A24A" stroke="#2F4A4C" stroke-width="1.2"/>
+    <circle r="8" fill="${BB_COLS[i % BB_COLS.length]}" stroke="#2F4A4C" stroke-width="1.6"/>
+    <circle cx="-2.8" cy="-2.8" r="2.2" fill="#fff" opacity=".6"/></g>`).join('');
+  return `<svg viewBox="0 0 200 280" aria-hidden="true"><rect x="90" y="242" width="20" height="30" rx="2" fill="#7A4A3A"/>
+    ${tier(22, 118, 58)}${tier(66, 182, 80)}${tier(118, 250, 100)}
+    <g class="bbs">${bbs}</g>
+    <path d="M100 4 l5.3 11 12 1.5 -8.8 8.2 2.3 11.8 -10.8 -5.8 -10.8 5.8 2.3 -11.8 -8.8 -8.2 12 -1.5z" fill="#F2B632" stroke="#C98A12" stroke-width="2" stroke-linejoin="round"/></svg>`;
+}
+function buildDraw(box, inner, hint, chips, key) {
+  const max = drawMax(), st = loadDraw(max);
+  const stage = h('div', 'draw-stage'), tree = h('div', 'dtree'), elf = h('div', 'delf'), res = h('div', 'dresult');
+  tree.innerHTML = treeSVG(max, st.gone);
+  elf.innerHTML = ELF_SVG;
+  res.append(h('p', 'dres-lbl', 'Number'), h('div', 'dres-ball'));
+  stage.append(tree, elf, res); box.appendChild(stage);
+  drawUI = { key, max, st, stage, tree, elf, res, hint, chips, busy: false, elfX: 0, pos: null };
+  placeDraw();
+  drawUI.elfX = drawUI.pos.wait; elf.style.transform = `translateX(${drawUI.elfX}px)`;
+  const last = st.drawn[st.drawn.length - 1];
+  if (last) showResult(last, BB_COLS[st.gone[st.gone.length - 1] % BB_COLS.length], false);
+  drawText();
+}
+function placeDraw() {
+  const u = drawUI; if (!u) return;
+  const box = $('#slide'), W = box.clientWidth, H = $('#deck').clientHeight, g = H * 0.84 + 6;
+  const th = Math.min(H * 0.62, W * 0.62), tw = th * 200 / 280, cx = W * 0.42;
+  Object.assign(u.tree.style, { left: (cx - tw / 2) + 'px', top: (g - th) + 'px', width: tw + 'px', height: th + 'px' });
+  const eh = Math.min(H * 0.25, 240), ew = eh * 60 / 92;
+  Object.assign(u.elf.style, { top: (g - eh * 0.97) + 'px', width: ew + 'px', height: eh + 'px' });
+  const D = Math.min(H * 0.3, W * 0.22);
+  Object.assign(u.res.style, { left: (W * 0.79 - D / 2) + 'px', top: (g - th * 0.62 - D / 2) + 'px', width: D + 'px' });
+  u.res.querySelector('.dres-ball').style.height = D + 'px';
+  u.pos = { wait: W * 0.06, shake: cx - tw * 0.36 - ew * 0.9, ground: g, ballD: D };
+  if (!u.busy) u.elf.style.transform = `translateX(${u.pos.wait}px)`, u.elfX = u.pos.wait;
+}
+addEventListener('resize', () => { if (drawUI && !drawUI.busy) placeDraw(); });
+function drawText() {
+  const u = drawUI; if (!u) return;
+  const left = u.max - u.st.drawn.length;
+  u.hint.textContent = left ? 'Press R to shake the tree · ' + left + ' of ' + u.max + ' numbers left' : 'Every number has been drawn!';
+  u.chips.textContent = '';
+  u.st.drawn.forEach((n, i) => { const c = h('span', 'chip', String(n)); c.style.background = BB_COLS[u.st.gone[i] % BB_COLS.length]; u.chips.appendChild(c); });
+}
+function showResult(n, col, pop) {
+  const u = drawUI, ball = u.res.querySelector('.dres-ball');
+  ball.textContent = String(n); ball.style.background = col; ball.style.color = col === '#FFFFFF' || col === '#E2B452' ? '#2F5F5A' : '#fff';
+  u.res.classList.add('show');
+  if (pop) ball.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 520, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function walkTo(x, ms) {
+  const u = drawUI, from = u.elfX; u.elfX = x;
+  u.elf.classList.add('walking');
+  const a = u.elf.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${x}px)` }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' });
+  return a.finished.then(() => { u.elf.style.transform = `translateX(${x}px)`; a.cancel(); u.elf.classList.remove('walking'); }).catch(() => {});
+}
+let jingleCtx = null;
+function jingle() {
+  try {
+    jingleCtx = jingleCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const c = jingleCtx, t = c.currentTime;
+    [1568, 2093, 2637, 3136].forEach((f, i) => {
+      const o = c.createOscillator(), gn = c.createGain(); o.type = 'sine'; o.frequency.value = f;
+      gn.gain.setValueAtTime(0, t + i * 0.06); gn.gain.linearRampToValueAtTime(0.08, t + i * 0.06 + 0.01); gn.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.06 + 0.5);
+      o.connect(gn).connect(c.destination); o.start(t + i * 0.06); o.stop(t + i * 0.06 + 0.55);
+    });
+  } catch (e) {}
+}
+async function doDraw() {
+  const u = drawUI; if (!u || u.busy || !u.pos) return;
+  const st = u.st, left = []; for (let n = 1; n <= u.max; n++) if (!st.drawn.includes(n)) left.push(n);
+  if (!left.length) { u.hint.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 400 }); return; }
+  const rnd = k => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % k; };
+  const spots = [...u.tree.querySelectorAll('.bb')].filter(b => !st.gone.includes(+b.dataset.i));
+  const n = left[rnd(left.length)], bb = spots[rnd(spots.length)], bi = +bb.dataset.i, col = BB_COLS[bi % BB_COLS.length];
+  // record it straight away, so nothing is lost if the page is reloaded mid-draw
+  st.drawn.push(n); st.gone.push(bi); saveDraw(st);
+  u.busy = true;
+  try {
+    u.res.classList.remove('show');
+    await walkTo(u.pos.shake, 1000);
+    // shake: the tree rocks, the elf pushes
+    u.tree.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(3.5deg)' }, { transform: 'rotate(-3.5deg)' }, { transform: 'rotate(2.5deg)' }, { transform: 'rotate(-2deg)' }, { transform: 'rotate(1deg)' }, { transform: 'rotate(0)' }], { duration: 900, easing: 'ease-in-out' });
+    u.elf.animate([{ transform: `translateX(${u.elfX}px)` }, { transform: `translateX(${u.elfX + 10}px) rotate(6deg)` }, { transform: `translateX(${u.elfX}px)` }, { transform: `translateX(${u.elfX + 10}px) rotate(6deg)` }, { transform: `translateX(${u.elfX}px)` }], { duration: 900, easing: 'ease-in-out' });
+    await wait(480);
+    // the bauble comes loose and falls
+    const sr = u.stage.getBoundingClientRect(), br = bb.querySelector('circle').getBoundingClientRect();
+    bb.style.visibility = 'hidden';
+    const size = br.width, ball = h('div', 'dball'); ball.style.background = col;
+    Object.assign(ball.style, { left: (br.left - sr.left) + 'px', top: (br.top - sr.top) + 'px', width: size + 'px', height: size + 'px' });
+    u.stage.appendChild(ball);
+    const dy = u.pos.ground - size * 0.9 - (br.top - sr.top), dx = (Math.random() - 0.5) * size * 2;
+    await ball.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${dx}px,${dy}px)` }], { duration: 560, easing: 'cubic-bezier(.55,0,1,.45)', fill: 'forwards' }).finished;
+    jingle();
+    await ball.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: `translate(${dx * 1.4}px,${dy - size * 2.4}px)` }, { transform: `translate(${dx * 1.7}px,${dy}px)` }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' }).finished;
+    // then it flies over to the number spot and grows
+    const rr = u.res.querySelector('.dres-ball').getBoundingClientRect();
+    const tx = rr.left + rr.width / 2 - (br.left + size / 2), ty = rr.top + rr.height / 2 - (br.top + size / 2), sc = rr.width / size;
+    walkTo(u.pos.wait, 1100);
+    await ball.animate([{ transform: `translate(${dx * 1.7}px,${dy}px) scale(1)` }, { transform: `translate(${tx}px,${ty}px) scale(${sc})` }], { duration: 650, easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'forwards' }).finished;
+    showResult(n, col, true); ball.remove();
+    drawText();
+  } catch (e) { showResult(n, col, false); drawText(); }
+  finally { u.busy = false; }
+}
+function resetDraw() {
+  const u = drawUI; if (!u || u.busy) return;
+  if (!u.st.drawn.length) return;
+  if (!resetDraw.armed) { resetDraw.armed = true; u.hint.textContent = 'Press Shift+R again to put every number back on the tree'; setTimeout(() => { resetDraw.armed = false; drawText(); }, 3000); return; }
+  resetDraw.armed = false;
+  try { localStorage.removeItem(DRAW_KEY); } catch (e) {}
+  drawUI = null; drawSlide();
+}
+
 function rulesList(text) {
   const ul = h('ul', 'd-rules');
   text.split(/\n+/).map(l => l.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, '').trim()).filter(Boolean).forEach(l => ul.appendChild(h('li', '', l)));
@@ -854,6 +1022,11 @@ addEventListener('resize', () => { if (!$('#deck').hidden) fitSlide(); });
 document.fonts && document.fonts.ready.then(() => { if (!$('#deck').hidden) fitSlide(); });
 function drawSlide() {
   const sl = slides[curIdx], box = $('#slide'), inner = h('div', 'slide-inner');
+  deckBare = sl.type === 'draw'; if (window.__snowOnce) window.__snowOnce();
+  if (sl.type === 'draw' && drawUI && drawUI.key === sl.key && drawUI.max === drawMax() && box.contains(drawUI.stage)) {
+    $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length; return;
+  }
+  drawUI = null;
   const live = liveSlot();
   if (sl.type === 'cover') {
     const when = [longDate(S.main.date), S.main.start && S.main.end ? fmtTime(S.main.start) + ' – ' + fmtTime(S.main.end) : ''].filter(Boolean).join(' · ');
@@ -919,6 +1092,15 @@ function drawSlide() {
       const lines = sl.verse.split('\n').length;
       inner.appendChild(h('p', 'd-lyrics' + (lines > 8 ? ' xlong' : lines > 5 ? ' long' : ''), sl.verse));
     }
+  } else if (sl.type === 'draw') {
+    inner.classList.add('at-top');
+    inner.appendChild(h('h2', 'd-h2', 'Shake the tree!'));
+    const hint = h('p', 'd-p small dim draw-hint'); inner.appendChild(hint);
+    const chips = h('div', 'draw-chips'); inner.appendChild(chips);
+    box.textContent = ''; box.appendChild(inner); box.scrollTop = 0;
+    buildDraw(box, inner, hint, chips, sl.key);
+    $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length;
+    return;
   } else if (sl.type === 'order') {
     inner.appendChild(h('p', 'd-eyebrow', txt(sl.slot.title)));
     inner.appendChild(h('h2', 'd-h2', 'Picking order'));
@@ -1002,6 +1184,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape' && !document.fullscreenElement) go('plan');
   else if (e.key === 'f' || e.key === 'F') $('#d-full').click();
   else if (e.key === 'n' || e.key === 'N') $('#d-now').click();
+  else if ((e.key === 'r' || e.key === 'R') && slides[curIdx] && slides[curIdx].type === 'draw') { e.preventDefault(); if (e.shiftKey) resetDraw(); else doDraw(); }
 });
 let pt = null;
 $('#slide').addEventListener('pointerdown', e => { pt = { x: e.clientX, y: e.clientY }; });
@@ -1034,6 +1217,7 @@ function startSnow() {
     ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(0, g + 10);
     for (let x = 0; x <= w; x += 20) ctx.lineTo(x, g + Math.sin(x / 160) * 6 + Math.cos(x / 53) * 3);
     ctx.lineTo(w, hgt); ctx.lineTo(0, hgt); ctx.closePath(); ctx.fill();
+    if (deckBare) return;
     trees.filter(t => t.far).forEach(t => tree(t.x, g + 4, Math.min(w, hgt) * 0.11 * t.s, false));
     trees.filter(t => !t.far).forEach(t => tree(t.x, g + 8, Math.min(w, hgt) * 0.15 * t.s, true));
   };
@@ -1052,6 +1236,7 @@ function startSnow() {
     if (!still) snowRAF = requestAnimationFrame(frame);
   };
   frame();
+  window.__snowOnce = () => { if (still) frame(); };
 }
 
 /* ---------- live data ---------- */
