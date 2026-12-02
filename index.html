@@ -168,6 +168,10 @@ a.btn,a.add{display:inline-block;text-decoration:none}
   .food [data-f="note"]{grid-column:1 / -1}
 }
 
+/* removed sections: Games, Food and Worship (an old Food or Worship share link shows a short note) */
+#sec-games{display:none!important}
+#sec-food > :not(.gone-note), #sec-worship > :not(.gone-note){display:none!important}
+.gone-note{margin:40px 0;font-size:1.1rem;opacity:.8}
 /* gifts */
 .gift-top{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:8px 20px;margin-bottom:14px}
 .gift-top .fact textarea{min-height:5em}
@@ -303,10 +307,7 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
   <div class="wrap">
     <nav aria-label="Sections" role="tablist">
       <button class="tab" type="button" role="tab" data-go="schedule" aria-controls="sec-schedule">Schedule</button>
-      <button class="tab" type="button" role="tab" data-go="games" aria-controls="sec-games">Games</button>
       <button class="tab" type="button" role="tab" data-go="game" aria-controls="sec-game">Who Wrote This?</button>
-      <button class="tab" type="button" role="tab" data-go="food" aria-controls="sec-food">Food</button>
-      <button class="tab" type="button" role="tab" data-go="worship" aria-controls="sec-worship">Worship</button>
       <button class="tab" type="button" role="tab" data-go="gifts" aria-controls="sec-gifts">Gift exchange</button>
       <button class="tab" type="button" role="tab" data-go="todo" aria-controls="sec-todo">To decide</button>
     </nav>
@@ -348,6 +349,7 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
     </section>
 
     <section id="sec-food">
+      <p class="gone-note">This list is no longer in use. Thanks!</p>
       <div class="sec-head"><h2>Food</h2><span class="sum" id="sum-food"></span><button class="share act" type="button" data-share="food">Copy link to share</button></div>
       <div class="colhead" aria-hidden="true"><span>Dish or drink</span><span>Who's bringing</span><span>Type</span><span>Notes</span><span></span></div>
       <div class="rows" id="list-food"></div>
@@ -356,6 +358,7 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
     </section>
 
     <section id="sec-worship">
+      <p class="gone-note">This list is no longer in use. Thanks!</p>
       <div class="sec-head"><h2>Worship set</h2><span class="sum" id="sum-songs"></span><button class="share act" type="button" data-share="worship">Copy link to share</button></div>
       <p class="hint">Songs play in this order. Paste the lyrics with a blank line between verses: each verse becomes its own slide in the deck.</p>
       <div class="rows" id="list-songs"></div>
@@ -421,10 +424,8 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
         <label class="inline">Deck
           <select class="f" data-f="deck">
             <option value="plain">Show a slide</option>
-            <option value="food">Slide + food list</option>
             <option value="games">Slide + games</option>
             <option value="gifts">Slide + gift rules</option>
-            <option value="worship">Slide + worship set</option>
             <option value="off">Leave out</option>
           </select>
         </label>
@@ -1160,9 +1161,11 @@ function closeDeck() {
   try { if (wake) { wake.release(); wake = null; } } catch (e) {}
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
 }
-const TABS = ['schedule', 'games', 'game', 'food', 'worship', 'gifts', 'todo'];
+const TABS = ['schedule', 'game', 'gifts', 'todo'];
 let curTab = 'schedule';
 function showTab(name) {
+  // an old Food or Worship share link shows only that (now retired) section, never the plan
+  if (ONLY) { $$('main section[id^="sec-"]').forEach(x => x.classList.toggle('on', x.id === 'sec-' + ONLY)); curTab = ONLY; return; }
   curTab = TABS.includes(name) ? name : 'schedule';
   TABS.forEach(t => { $('#sec-' + t).classList.toggle('on', t === curTab); const b = $('[data-go="' + t + '"]'); b.setAttribute('aria-selected', t === curTab); b.tabIndex = t === curTab ? 0 : -1; });
 }
