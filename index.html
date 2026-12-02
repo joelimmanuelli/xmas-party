@@ -827,13 +827,14 @@ let deckOpen = false, slides = [], curKey = 'cover', curIdx = 0, clockT = 0, sno
 const slotsInDeck = () => sortedSchedule().filter(s => (s.deck || 'plain') !== 'off' && txt(s.title));
 const setList = () => byOrder(S.songs).filter(g => txt(g.title) && g.show !== false);
 function buildSlides() {
-  const slots = slotsInDeck(), list = [{ key: 'cover', type: 'cover' }];
-  if (slots.length) list.push({ key: 'overview', type: 'overview', label: "Tonight's plan" });
+  // no cover or timeline slide, and no times anywhere: the timings aren't fixed
+  const slots = slotsInDeck(), list = [];
   const games = byOrder(S.games).filter(g => txt(g.name) && g.show !== false);
   const people = byOrder(S.people);
   const order = (Array.isArray(S.gifts.order) ? S.gifts.order : []).map(id => people.find(p => p.id === id)).filter(p => p && txt(p.name));
   for (const s of slots) {
-    list.push({ key: 'slot-' + s.id, type: 'slot', slot: s, label: txt(s.title) + (fmtTime(s.start) ? ' at ' + fmtTime(s.start) : '') });
+    // a games section with just one game goes straight to that game's slide
+    if (!(s.deck === 'games' && games.length === 1)) list.push({ key: 'slot-' + s.id, type: 'slot', slot: s, label: txt(s.title) });
     if (s.deck === 'games') games.forEach((g, i) => list.push({ key: 'game-' + g.id, type: 'game', slot: s, game: g, n: i + 1, of: games.length, label: 'Game: ' + txt(g.name) }));
     if (s.deck === 'gifts') list.push({ key: 'draw-' + s.id, type: 'draw', slot: s, label: 'Number draw' });
     if (s.deck === 'gifts' && order.length) list.push({ key: 'order-' + s.id, type: 'order', slot: s, order, label: 'Picking order' });
@@ -843,6 +844,7 @@ function buildSlides() {
       verses.forEach((v, k) => list.push({ key: 'song-' + g.id + '-' + k, type: 'song', song: g, n: i + 1, of: all.length, verse: v, k: k + 1, m: verses.length, label: k ? txt(g.title) + ' (' + (k + 1) + '/' + verses.length + ')' : 'Song: ' + txt(g.title) }));
     });
   }
+  if (!list.length) list.push({ key: 'cover', type: 'cover' });
   return list;
 }
 function liveSlot() {
@@ -1042,7 +1044,6 @@ function drawSlide() {
     inner.appendChild(ul);
   } else if (sl.type === 'slot') {
     const s = sl.slot;
-    if (range(s) && s.deck !== 'gifts') inner.appendChild(h('p', 'd-eyebrow', range(s)));
     inner.appendChild(h('h1', 'd-h1', txt(s.title)));
     if (txt(s.slide)) inner.appendChild(h('p', 'd-p', txt(s.slide)));
     if (s.deck === 'food') {
@@ -1077,7 +1078,7 @@ function drawSlide() {
     }
   } else if (sl.type === 'game') {
     const g = sl.game;
-    inner.appendChild(h('p', 'd-eyebrow', 'Game ' + sl.n + ' of ' + sl.of + (Number(g.mins) ? ' · ' + Number(g.mins) + ' min' : '')));
+    if (sl.of > 1) inner.appendChild(h('p', 'd-eyebrow', 'Game ' + sl.n + ' of ' + sl.of));
     inner.appendChild(h('h1', 'd-h1', txt(g.name)));
     if (txt(g.how)) inner.appendChild(/\n/.test(txt(g.how)) ? rulesList(txt(g.how)) : h('p', 'd-p', txt(g.how)));
     if (txt(g.lead)) inner.appendChild(h('p', 'd-p small dim', 'Led by ' + txt(g.lead)));
