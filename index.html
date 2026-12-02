@@ -831,6 +831,16 @@ function rulesList(text) {
   text.split(/\n+/).map(l => l.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, '').trim()).filter(Boolean).forEach(l => ul.appendChild(h('li', '', l)));
   return ul;
 }
+// a long slide (say, seven rules) must stay above the treetops: shrink it until it does
+function fitSlide() {
+  const box = $('#slide'), inner = box && box.querySelector('.slide-inner');
+  if (!inner) return;
+  inner.style.zoom = '';
+  const limit = () => box.getBoundingClientRect().top + box.clientHeight * 0.66;
+  for (let k = 1; k > 0.6 && inner.getBoundingClientRect().bottom > limit(); ) { k -= 0.04; inner.style.zoom = k.toFixed(2); }
+}
+addEventListener('resize', () => { if (!$('#deck').hidden) fitSlide(); });
+document.fonts && document.fonts.ready.then(() => { if (!$('#deck').hidden) fitSlide(); });
 function drawSlide() {
   const sl = slides[curIdx], box = $('#slide'), inner = h('div', 'slide-inner');
   const live = liveSlot();
@@ -898,6 +908,7 @@ function drawSlide() {
     inner.appendChild(ul);
   }
   box.textContent = ''; box.appendChild(inner); box.scrollTop = 0;
+  fitSlide();
   $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length;
 }
 function tick() {
