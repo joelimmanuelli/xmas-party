@@ -262,7 +262,9 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 .deck-bar button{font-weight:700;font-size:.9rem;color:inherit;background:rgba(255,255,255,.14);border:0;border-radius:8px;padding:9px 12px;min-width:42px;cursor:pointer;white-space:nowrap}
 .deck-bar button:hover{background:rgba(255,255,255,.26)}
 .deck-bar :focus-visible{outline-color:var(--coral)}
-#d-clock{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#d-prev{margin-left:auto}
+.wwt-frame{position:absolute;left:0;top:0;width:100%;height:calc(100% - 56px);border:0;display:block;background:#FAE6DC;z-index:3}
+.wwt-frame[hidden]{display:none}
 #d-next{flex:1;min-width:0;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #d-count{font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.85}
 #d-prog{position:absolute;left:0;top:0;height:3px;width:0;background:var(--coral)}
@@ -396,10 +398,6 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
   <canvas id="snow" aria-hidden="true"></canvas>
   <div class="slide" id="slide" aria-live="polite"></div>
   <div class="deck-bar">
-    <div id="d-prog"></div>
-    <span id="d-clock"></span>
-    <span id="d-next"></span>
-    <button type="button" id="d-now" hidden>Now</button>
     <button type="button" id="d-prev" aria-label="Previous slide">‹</button>
     <span id="d-count"></span>
     <button type="button" id="d-nextbtn" aria-label="Next slide">›</button>
@@ -835,7 +833,10 @@ function buildSlides() {
   for (const s of slots) {
     // a games section with just one game goes straight to that game's slide
     if (!(s.deck === 'games' && games.length === 1)) list.push({ key: 'slot-' + s.id, type: 'slot', slot: s, label: txt(s.title) });
-    if (s.deck === 'games') games.forEach((g, i) => list.push({ key: 'game-' + g.id, type: 'game', slot: s, game: g, n: i + 1, of: games.length, label: 'Game: ' + txt(g.name) }));
+    // Who Wrote This? is played right here: its slide is the game's TV screen
+    if (s.deck === 'games') games.forEach((g, i) => list.push(/who wrote this/i.test(txt(g.name))
+      ? { key: 'wwt', type: 'wwt', slot: s, label: 'Who Wrote This?' }
+      : { key: 'game-' + g.id, type: 'game', slot: s, game: g, n: i + 1, of: games.length, label: 'Game: ' + txt(g.name) }));
     if (s.deck === 'gifts') list.push({ key: 'draw-' + s.id, type: 'draw', slot: s, label: 'Number draw' });
     if (s.deck === 'gifts' && order.length) list.push({ key: 'order-' + s.id, type: 'order', slot: s, order, label: 'Picking order' });
     if (s.deck === 'worship') setList().forEach((g, i, all) => {
@@ -1022,8 +1023,37 @@ function fitSlide() {
 }
 addEventListener('resize', () => { if (!$('#deck').hidden) fitSlide(); });
 document.fonts && document.fonts.ready.then(() => { if (!$('#deck').hidden) fitSlide(); });
+let wwtFrame = null;
+// the game fills everything above the deck's bottom bar
+function fitGame() { if (wwtFrame) wwtFrame.style.height = Math.max(200, $('#deck').clientHeight - $('.deck-bar').offsetHeight) + 'px'; }
+addEventListener('resize', fitGame); document.addEventListener('fullscreenchange', () => setTimeout(fitGame, 50));
+function showGame(on) {
+  if (on && !wwtFrame) {
+    wwtFrame = document.createElement('iframe'); wwtFrame.className = 'wwt-frame'; wwtFrame.title = 'Who Wrote This? game';
+    wwtFrame.src = 'game.html#host'; wwtFrame.allow = 'autoplay; fullscreen';
+    wwtFrame.addEventListener('load', () => { if (!wwtFrame.hidden) try { wwtFrame.contentWindow.focus(); } catch (e) {} });
+    $('#deck').appendChild(wwtFrame);
+  }
+  if (!wwtFrame) return;
+  wwtFrame.hidden = !on;
+  if (on) fitGame();
+  // keys go to the game while it's on screen, and back to the deck after
+  if (on) { try { wwtFrame.focus(); wwtFrame.contentWindow.focus(); } catch (e) {} }
+  else if (document.activeElement === wwtFrame) $('#d-nextbtn').focus({ preventScroll: true });
+}
+// the game asks the deck to turn the page (it gets the keys while it's on screen)
+addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || !e.data.wwtDeck || !deckOpen) return;
+  const m = e.data.wwtDeck;
+  if (m === 'next') goSlide(curIdx + 1);
+  else if (m === 'prev') goSlide(curIdx - 1);
+  else if (m === 'full') $('#d-full').click();
+  else if (m === 'exit' && !document.fullscreenElement) go('plan');
+});
 function drawSlide() {
   const sl = slides[curIdx], box = $('#slide'), inner = h('div', 'slide-inner');
+  showGame(sl.type === 'wwt');
+  if (sl.type === 'wwt') { box.textContent = ''; deckBare = true; if (window.__snowOnce) window.__snowOnce(); $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length; return; }
   deckBare = sl.type === 'draw'; if (window.__snowOnce) window.__snowOnce();
   if (sl.type === 'draw' && drawUI && drawUI.key === sl.key && drawUI.max === drawMax() && box.contains(drawUI.stage)) {
     $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length; return;
@@ -1113,24 +1143,7 @@ function drawSlide() {
   fitSlide();
   $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length;
 }
-function tick() {
-  if (!deckOpen) return;
-  const d = new Date(), n = d.getHours() * 60 + d.getMinutes();
-  $('#d-clock').textContent = fmtMins(n);
-  const live = liveSlot(), sl = slides[curIdx], nx = slides[curIdx + 1];
-  $('#d-now').hidden = !live || (sl.slot && sl.slot.id === live.id);
-  let text = nx ? 'Next: ' + nx.label : '';
-  let prog = 0;
-  if (live && sl.slot && sl.slot.id === live.id) {
-    const a = mins(live.start), b = mins(live.end), left = b - n;
-    text = left + ' min left' + (text ? ' · ' + text : '');
-    prog = Math.min(100, Math.max(0, ((n + d.getSeconds() / 60) - a) / (b - a) * 100));
-  }
-  $('#d-next').textContent = text;
-  $('#d-prog').style.width = prog + '%';
-  const liveId = live ? live.id : null;
-  if (liveId !== lastLiveId) { lastLiveId = liveId; if (sl.type === 'overview') drawSlide(); }
-}
+function tick() {}  // the bar no longer shows a clock or what's next
 function goSlide(i) { if (!slides.length) return; curIdx = Math.max(0, Math.min(slides.length - 1, i)); curKey = slides[curIdx].key; drawSlide(); tick(); }
 function openDeck() {
   if (deckOpen) return;
@@ -1142,6 +1155,7 @@ function openDeck() {
 function closeDeck() {
   if (!deckOpen) return;
   deckOpen = false; $('#deck').hidden = true; document.body.style.overflow = '';
+  if (wwtFrame) { wwtFrame.remove(); wwtFrame = null; }  // stops its music too
   clearInterval(clockT); cancelAnimationFrame(snowRAF);
   try { if (wake) { wake.release(); wake = null; } } catch (e) {}
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
@@ -1168,7 +1182,6 @@ $('#open-deck').addEventListener('click', () => go('deck'));
 $('#d-exit').addEventListener('click', () => go('plan'));
 $('#d-prev').addEventListener('click', () => goSlide(curIdx - 1));
 $('#d-nextbtn').addEventListener('click', () => goSlide(curIdx + 1));
-$('#d-now').addEventListener('click', () => { const live = liveSlot(); if (live) goSlide(slides.findIndex(s => s.key === 'slot-' + live.id)); });
 $('#d-full').addEventListener('click', () => {
   try {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -1184,7 +1197,6 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'End') goSlide(slides.length - 1);
   else if (e.key === 'Escape' && !document.fullscreenElement) go('plan');
   else if (e.key === 'f' || e.key === 'F') $('#d-full').click();
-  else if (e.key === 'n' || e.key === 'N') $('#d-now').click();
   else if ((e.key === 'r' || e.key === 'R') && slides[curIdx] && slides[curIdx].type === 'draw') { e.preventDefault(); if (e.shiftKey) resetDraw(); else doDraw(); }
 });
 let pt = null;

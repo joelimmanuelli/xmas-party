@@ -1513,6 +1513,9 @@ function hostDone(w) {
 }
 
 let opening = false;
+// inside the party deck, keys the game doesn't use turn the deck's pages
+const EMBED = window.parent !== window;
+const toDeck = m => { if (EMBED) try { parent.postMessage({ wwtDeck: m }, location.origin); } catch (e) {} };
 document.addEventListener('keydown', e => {
   if (!HOST || e.target.matches('input,textarea,select')) return;
   if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter' || e.key === 'PageDown') {
@@ -1523,7 +1526,12 @@ document.addEventListener('keydown', e => {
       if (st.phase === 'intro') goPhase(null, 'intro', { phase: 'lobby' });
       else if (!opening) { opening = true; newGame(null, 'lobby').finally(() => { opening = false; }); }
     }
+    // after the winners, the right arrow moves the deck on to the next slide
+    else if (st.phase === 'done' && !e.target.matches('button')) { e.preventDefault(); toDeck('next'); }
   }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); toDeck('prev'); }
+  else if (e.key === 'f' || e.key === 'F') toDeck('full');
+  else if (e.key === 'Escape') toDeck('exit');
 });
 
 /* ---------- snow ---------- */
