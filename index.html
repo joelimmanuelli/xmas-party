@@ -296,9 +296,28 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 .deck-bar button:hover{background:rgba(255,255,255,.26)}
 .deck-bar :focus-visible{outline-color:var(--coral)}
 #d-prev{margin-left:auto}
-.deck-music{position:absolute;left:12px;bottom:8px;width:min(380px,calc(100% - 340px));min-width:240px;height:80px;z-index:20;border-radius:12px;overflow:hidden;transition:opacity .3s;box-shadow:0 4px 18px rgba(0,0,0,.25)}
-.deck-music iframe{display:block;width:100%;height:80px;border:0;border-radius:12px}
-#deck.music-off .deck-music,#deck.music-hide .deck-music{opacity:0;pointer-events:none}
+.mp{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 460px;transition:opacity .3s}
+.mp[hidden]{display:none}
+#deck.music-off .mp,#deck.music-hide .mp{opacity:0;pointer-events:none}
+.deck-bar .mp-btn{display:grid;place-items:center;width:38px;height:38px;min-width:0;padding:0;border-radius:50%;flex:none}
+.deck-bar .mp-play{background:#F2F7F5;color:var(--pine)}
+.deck-bar .mp-play:hover{background:#fff}
+.mp-btn svg{width:16px;height:16px;fill:currentColor;display:block}
+.mp-txt{min-width:0;flex:1;line-height:1.2}
+.mp-title{font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-sub{font-size:.8rem;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-sub.warn{color:#FFC9B8;opacity:1}
+.mp-prog{height:3px;border-radius:2px;background:rgba(255,255,255,.18);margin-top:5px;overflow:hidden}
+.mp-prog i{display:block;height:100%;width:0;background:var(--coral);transition:width .6s linear}
+.mp-eq{display:flex;align-items:flex-end;gap:2px;height:16px;flex:none}
+.mp-eq i{width:3px;height:30%;background:var(--coral);border-radius:1px}
+.mp.on .mp-eq i{animation:mpEq .9s ease-in-out infinite alternate}
+.mp.on .mp-eq i:nth-child(2){animation-delay:-.3s}.mp.on .mp-eq i:nth-child(3){animation-delay:-.6s}
+@keyframes mpEq{from{height:20%}to{height:100%}}
+@media (prefers-reduced-motion:reduce){.mp.on .mp-eq i{animation:none;height:70%}}
+.mp-engine{position:absolute;left:0;bottom:0;width:300px;height:80px;opacity:0;pointer-events:none;overflow:hidden}
+.mp-engine iframe{width:300px;height:80px;border:0}
+.mp-fallback{width:min(380px,40vw);height:80px;border:0;border-radius:12px;align-self:flex-end;margin-top:-34px}
 .mus{padding:12px 8px;border-top:1px solid var(--line)}
 .mus-row{display:grid;grid-template-columns:minmax(130px,210px) 1fr;gap:12px;align-items:center}
 .mus-name{font-weight:700}
@@ -425,9 +444,13 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 
     <section id="sec-music">
       <div class="sec-head"><h2>Music</h2><span class="sum" id="sum-music"></span></div>
-      <p class="hint">The party playlist plays on every slide except the worship songs. A mini player at the bottom left of the deck shows the song. Click its play button once to start: it carries on from slide to slide, pauses during worship, and picks up where it left off after (click play once more). When the playlist ends, it starts again. Press M in the deck to hide or show it.</p>
-      <p class="hint">To use other music on a slide, paste a different Spotify link. To make a slide quiet, clear its link. On the day, use Chrome on the laptop and log in at open.spotify.com first, or Spotify only plays 30-second previews.</p>
+      <p class="hint">The party playlist plays on every slide except the worship songs. It plays out of sight: the deck's bottom bar shows the song, with play/pause and next. It starts by itself when the deck opens, pauses during worship and carries on after, and starts over when it ends. In the deck, P plays or pauses, N skips, and M hides the bar's player.</p>
+      <p class="hint">On the day, use Chrome on the laptop and log in at open.spotify.com first, or Spotify only plays 30-second previews (the bar says so if it happens). To use other music on a slide, paste a different Spotify link. To make a slide quiet, clear its link.</p>
       <div class="rows" id="list-music"></div>
+      <div class="mus mus-shuffle">
+        <label class="fact"><span>Shuffle the party playlist</span><textarea class="f" rows="3" id="music-songs" data-path="plan/main" data-f="musicSongs" spellcheck="false" placeholder="Paste the playlist's songs here"></textarea></label>
+        <p class="mus-note" id="music-songs-note"></p>
+      </div>
     </section>
 
     <section id="sec-todo">
@@ -447,6 +470,12 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
   <canvas id="snow" aria-hidden="true"></canvas>
   <div class="slide" id="slide" aria-live="polite"></div>
   <div class="deck-bar">
+    <div class="mp" id="mp" hidden>
+      <button type="button" class="mp-btn mp-play" tabindex="-1" aria-label="Play music"></button>
+      <button type="button" class="mp-btn mp-next" tabindex="-1" aria-label="Next song"><svg viewBox="0 0 16 16"><path d="M2 2.5v11l8-5.5zM11 2.5h2.5v11H11z"/></svg></button>
+      <span class="mp-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="mp-txt"><div class="mp-title"></div><div class="mp-sub"></div><div class="mp-prog"><i></i></div></div>
+    </div>
     <button type="button" id="d-prev" aria-label="Previous slide">‹</button>
     <span id="d-count"></span>
     <button type="button" id="d-nextbtn" aria-label="Next slide">›</button>
@@ -918,67 +947,165 @@ function renderMusic() {
   have.forEach(el => el.remove());
   if (active && active !== document.activeElement && document.contains(active)) active.focus({ preventScroll: true });
   $('#sum-music').textContent = list.length ? withMusic + ' of ' + list.length + ' slides have music' : '';
+  const ids = partySongIds(), rawSongs = txt(S.main.musicSongs), sn = $('#music-songs-note');
+  sn.classList.toggle('bad', !!rawSongs && !ids.length);
+  sn.textContent = !rawSongs ? 'To shuffle: in the Spotify app, open Vteams, click a song, press Ctrl+A (Cmd+A on a Mac), then Ctrl+C (Cmd+C), and paste here. Without these, the songs play in the playlist\'s order.'
+    : !ids.length ? "No Spotify song links in there. Copy the songs from the playlist in the Spotify app and paste them here."
+    : ids.length + (ids.length === 1 ? ' song' : ' songs') + ' will play in a random order, reshuffled each time round.';
 }
-// the deck's player: one mini player, bottom left, kept for the whole deck. Quiet slides pause it (it keeps its
-// place), the same link carries on, a new link loads in the same player. Spotify's iFrame API does the pausing;
-// if it can't load, a plain player is used, which stops on quiet slides instead.
+// ---------- the deck's music: our own player in the bottom bar, Spotify playing out of sight ----------
+// One hidden Spotify player (its iFrame API) for the whole deck. Quiet slides pause it and the next music slide
+// carries on. With the party songs pasted in, it plays them one by one in a shuffled order and reshuffles when
+// they've all played; otherwise it plays the playlist in order and starts it again at the end.
+const PARTY_SONGS = ['Joy To The World', 'Hark', 'Seasons', 'Prince Of Heaven', 'O Come All Ye Faithful', 'Noel', 'When I Think Upon Christmas', 'Silent Night (with Saviour King)', 'Arrival', 'O Holy Night', 'Peace Upon The Earth'];
+const PARTY_ARTIST = 'Hillsong Worship · Instrumental';
+const ICON_PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></svg>', ICON_PAUSE = '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h3.2v11H3.5zM9.3 2.5h3.2v11H9.3z"/></svg>';
 const spotUri = embed => { const m = /\/embed\/(\w+)\/(\w+)/.exec(embed || ''); return m ? 'spotify:' + m[1] + ':' + m[2] : ''; };
-const mp = { wrap: null, ctl: null, frame: null, url: '', want: '', st: null, endT: 0, api: null, failed: false, loading: false, creating: false, ourPause: false };
+const partySongIds = () => { const ids = []; String(S.main.musicSongs || '').replace(/(?:open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/|spotify:track:)([A-Za-z0-9]{22})/g, (m, id) => { if (!ids.includes(id)) ids.push(id); }); return ids; };
+const cleanTitle = t => String(t || '').replace(/\s*[-–]\s*Instrumental\s*$/i, '').replace(/\s*\(Instrumental\)\s*$/i, '').trim();
+const mp = window.__deckMusic = { api: null, failed: false, loading: false, ctl: null, creating: false, engine: null, fallback: null,
+  src: '', want: '', queue: [], qi: 0, uri: '', st: null, track: '', seen: [], titles: {}, asked: {}, ourPause: false, pendingPlay: false, playT: 0, endT: 0, preview: false };
 function loadSpotifyApi() {
   if (mp.loading) return; mp.loading = true;
   window.onSpotifyIframeApiReady = api => { if (mp.failed) return; mp.api = api; if (deckOpen) setMusic(mp.want); };
   const sc = document.createElement('script'); sc.src = 'https://open.spotify.com/embed/iframe-api/v1'; sc.async = true;
   const fail = () => { if (mp.api || mp.failed) return; mp.failed = true; if (deckOpen) setMusic(mp.want); };
-  sc.onerror = fail; setTimeout(fail, 8000);
+  sc.onerror = fail; setTimeout(fail, 10000);
   document.head.appendChild(sc);
 }
-const musicFrameEl = () => mp.frame || (mp.wrap && mp.wrap.querySelector('iframe'));
+const musicFrameEl = () => mp.fallback || (mp.engine && mp.engine.querySelector('iframe'));
 function setMusic(url) {
   mp.want = url;
   $('#deck').classList.toggle('music-hide', !url);
-  if (!url) {  // a quiet slide (worship): pause and keep the place
-    if (mp.ctl) { if (mp.st && !mp.st.isPaused) { mp.ourPause = true; try { mp.ctl.pause(); } catch (e) {} } }
-    else if (mp.frame) { mp.frame.remove(); mp.frame = null; mp.url = ''; }  // a plain player can't pause: stop it
+  if (!url) {  // a quiet slide (worship): pause, keep the place
+    if (mp.ctl && mp.st && !mp.st.isPaused) { mp.ourPause = true; try { mp.ctl.pause(); } catch (e) {} }
+    if (mp.fallback) { mp.fallback.remove(); mp.fallback = null; mp.src = ''; }  // Spotify's own player can't be paused from here
     return;
   }
-  if (url === mp.url || mp.creating) return;  // same music carries on
-  if (!mp.api && !mp.failed) { loadSpotifyApi(); return; }  // setMusic runs again once Spotify's API is ready
-  if (!mp.wrap) { mp.wrap = h('div', 'deck-music'); $('#deck').appendChild(mp.wrap); }
-  mp.url = url;
-  if (mp.api) {
-    if (mp.ctl) { try { mp.ctl.loadUri(spotUri(url)); } catch (e) {} return; }
-    const host = document.createElement('div'); mp.wrap.appendChild(host); mp.creating = true;
-    mp.api.createController(host, { uri: spotUri(url), width: '100%', height: 80 }, ctl => {
-      mp.creating = false; mp.ctl = ctl; mp.frame = mp.wrap && mp.wrap.querySelector('iframe');
-      if (mp.frame) mp.frame.title = 'Music (Spotify)';
-      ctl.addListener('playback_update', onPlayback);
-      if (mp.want && mp.want !== mp.url) { mp.url = mp.want; try { ctl.loadUri(spotUri(mp.want)); } catch (e) {} }
-    });
-    return;
-  }
-  if (mp.frame) mp.frame.remove();
-  const f = document.createElement('iframe');
-  f.title = 'Music (Spotify)'; f.src = url; f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-  mp.wrap.appendChild(f); mp.frame = f;
+  if (!mp.api && !mp.failed) { loadSpotifyApi(); paintMusic(); return; }  // runs again once Spotify's API is ready
+  if (mp.failed) { fallbackPlayer(url); return; }
+  if (url !== mp.src) { startSource(url); return; }
+  if (mp.ourPause) { mp.ourPause = false; playNow('resume'); }  // back from worship: carry on
 }
-// repeat: when the last song has played to its end and nothing follows, start the playlist again
+function startSource(url) {
+  mp.src = url;
+  const ids = url === spotifyEmbed(PARTY_PLAYLIST) ? partySongIds() : [];
+  mp.queue = shuffle(ids); mp.qi = 0; mp.seen = []; mp.track = ''; mp.ourPause = false;
+  loadTrack(mp.queue.length ? 'spotify:track:' + mp.queue[0] : spotUri(url));
+}
+function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function loadTrack(uri) {
+  mp.uri = uri; mp.st = null; mp.preview = false; mp.pendingPlay = true; clearTimeout(mp.endT); mp.endT = 0;
+  if (/^spotify:track:/.test(uri)) { mp.track = uri; lookupTitle(uri); }
+  if (mp.ctl) { try { mp.ctl.loadUri(uri); } catch (e) {} clearTimeout(mp.playT); mp.playT = setTimeout(() => { if (mp.pendingPlay) playNow('play'); }, 900); }
+  else if (!mp.creating) {
+    if (!mp.engine) { mp.engine = h('div', 'mp-engine'); mp.engine.setAttribute('aria-hidden', 'true'); $('#deck').appendChild(mp.engine); }
+    const host = document.createElement('div'); mp.engine.appendChild(host); mp.creating = true;
+    mp.api.createController(host, { uri, width: 300, height: 80 }, ctl => {
+      mp.creating = false; mp.ctl = ctl;
+      const f = mp.engine && mp.engine.querySelector('iframe'); if (f) { f.title = 'Spotify (plays the party music)'; f.tabIndex = -1; }
+      ctl.addListener('ready', () => { if (mp.pendingPlay) playNow('play'); });
+      ctl.addListener('playback_update', onPlayback);
+      if (mp.uri !== uri) { try { ctl.loadUri(mp.uri); } catch (e) {} }
+      clearTimeout(mp.playT); mp.playT = setTimeout(() => { if (mp.pendingPlay) playNow('play'); }, 1500);
+    });
+  }
+  paintMusic();
+}
+function playNow(how) {
+  mp.pendingPlay = false; clearTimeout(mp.playT);
+  if (!mp.ctl || !mp.want || mp.want !== mp.src) return;
+  try { how === 'resume' ? mp.ctl.resume() : mp.ctl.play(); } catch (e) {}
+}
+function nextSong() {
+  if (!mp.ctl || !mp.queue.length) return;
+  mp.qi++;
+  if (mp.qi >= mp.queue.length) {  // all played: reshuffle, not starting with the song that just played
+    const last = mp.queue[mp.queue.length - 1]; mp.queue = shuffle(mp.queue);
+    if (mp.queue.length > 1 && mp.queue[0] === last) mp.queue.push(mp.queue.shift());
+    mp.qi = 0;
+  }
+  mp.ourPause = false; loadTrack('spotify:track:' + mp.queue[mp.qi]);
+}
+function togglePlay() {
+  if (!mp.ctl) { if (mp.want) setMusic(mp.want); return; }
+  mp.ourPause = false;
+  try { if (!mp.st) mp.ctl.play(); else mp.st.isPaused ? mp.ctl.resume() : mp.ctl.pause(); } catch (e) {}
+}
 function onPlayback(e) {
   const d = e && e.data; if (!d) return;
   const prev = mp.st; mp.st = d;
-  if (!d.isPaused) { mp.ourPause = false; clearTimeout(mp.endT); mp.endT = 0; return; }
-  if (prev && !prev.isPaused && prev.duration > 0 && prev.position >= prev.duration - 3000 && !mp.ourPause && !mp.endT) {
+  if (d.playingURI && /^spotify:track:/.test(d.playingURI) && d.playingURI !== mp.track) { mp.track = d.playingURI; lookupTitle(d.playingURI); }
+  if (mp.track && !mp.seen.includes(mp.track)) mp.seen.push(mp.track);
+  if (d.duration > 0) mp.preview = d.duration <= 31000;
+  if (!d.isPaused) { clearTimeout(mp.endT); mp.endT = 0; mp.pendingPlay = false; }
+  else if (prev && !prev.isPaused && prev.duration > 0 && prev.position >= prev.duration - 2500 && !mp.ourPause && !mp.endT) {
+    // the song ran to its end and nothing followed: the next shuffled song, or the playlist again from the top
     mp.endT = setTimeout(() => {
       mp.endT = 0;
-      if (mp.ctl && mp.st && mp.st.isPaused && !mp.ourPause && mp.want && mp.want === mp.url) { try { mp.ctl.restart(); } catch (e) {} }
-    }, 2500);
+      if (!mp.ctl || !mp.st || !mp.st.isPaused || mp.ourPause || !mp.want || mp.want !== mp.src) return;
+      if (mp.queue.length) nextSong(); else { try { mp.ctl.restart(); } catch (err) {} }
+    }, mp.queue.length ? 900 : 2500);
   }
+  paintMusic();
+}
+// song names: Spotify's oEmbed when it answers, else the party playlist's own list
+function lookupTitle(uri) {
+  const id = uri.split(':')[2]; if (!id || mp.asked[uri]) return; mp.asked[uri] = true;
+  try {
+    fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent('https://open.spotify.com/track/' + id))
+      .then(r => r.ok ? r.json() : null).then(j => { if (j && j.title) { mp.titles[uri] = cleanTitle(j.title); paintMusic(); } }).catch(() => {});
+  } catch (e) {}
+}
+function songName() {
+  const u = mp.track;
+  if (u && mp.titles[u]) return mp.titles[u];
+  if (mp.src !== spotifyEmbed(PARTY_PLAYLIST) || !u) return '';
+  const ids = partySongIds(), id = u.split(':')[2];
+  // pasted straight from the playlist, the links are in the playlist's order
+  if (ids.length === PARTY_SONGS.length && ids.includes(id)) return PARTY_SONGS[ids.indexOf(id)];
+  // played in order, the nth new song is the nth on the list
+  if (!mp.queue.length && mp.seen.indexOf(u) >= 0) return PARTY_SONGS[mp.seen.indexOf(u) % PARTY_SONGS.length];
+  return '';
+}
+function paintMusic() {
+  const el = $('#mp'); if (!el) return;
+  const on = deckOpen && !!mp.want && !mp.failed, playing = !!(mp.st && !mp.st.isPaused);
+  el.classList.toggle('on', playing);
+  el.hidden = !on; if (!on) return;
+  const pb = $('.mp-play', el), icon = playing ? 'pause' : 'play';
+  if (pb.dataset.icon !== icon) { pb.dataset.icon = icon; pb.innerHTML = playing ? ICON_PAUSE : ICON_PLAY; pb.setAttribute('aria-label', playing ? 'Pause music' : 'Play music'); }
+  $('.mp-next', el).hidden = !(mp.queue.length > 1);
+  const party = mp.src === spotifyEmbed(PARTY_PLAYLIST), name = songName();
+  $('.mp-title', el).textContent = name || (!mp.ctl ? 'Getting the music ready…' : party ? 'Vteams' : 'Music');
+  const sub = $('.mp-sub', el);
+  sub.classList.toggle('warn', mp.preview);
+  sub.textContent = mp.preview ? 'Preview only: log in at open.spotify.com in this browser'
+    : !mp.st && mp.ctl && !mp.pendingPlay ? 'Press ▶ to start the music' : party ? PARTY_ARTIST : 'Spotify';
+  const pct = mp.st && mp.st.duration > 0 ? Math.min(100, mp.st.position / mp.st.duration * 100) : 0;
+  $('.mp-prog i', el).style.width = pct.toFixed(1) + '%';
+}
+// if Spotify's API can't load, Spotify's own small player stands in (clicked to start)
+function fallbackPlayer(url) {
+  if (mp.fallback && mp.src === url) return;
+  if (mp.fallback) mp.fallback.remove();
+  const f = document.createElement('iframe');
+  f.className = 'mp-fallback'; f.title = 'Music (Spotify)'; f.src = url; f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+  $('.deck-bar').insertBefore(f, $('#d-prev')); mp.fallback = f; mp.src = url;
+  paintMusic();
 }
 function stopMusic() {
-  clearTimeout(mp.endT); mp.endT = 0;
+  clearTimeout(mp.endT); clearTimeout(mp.playT);
   if (mp.ctl) try { mp.ctl.destroy(); } catch (e) {}
-  if (mp.wrap) mp.wrap.remove();
-  Object.assign(mp, { wrap: null, ctl: null, frame: null, url: '', want: '', st: null, creating: false, ourPause: false });
+  if (mp.engine) mp.engine.remove();
+  if (mp.fallback) mp.fallback.remove();
+  Object.assign(mp, { ctl: null, creating: false, engine: null, fallback: null, src: '', want: '', queue: [], qi: 0, uri: '', st: null, track: '', seen: [], ourPause: false, pendingPlay: false, endT: 0, playT: 0, preview: false });
+  paintMusic();
 }
+// our buttons don't take the focus, so the arrow keys keep working (and the game keeps its keys)
+$$('#mp .mp-btn').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
+$('#mp .mp-play').addEventListener('click', togglePlay);
+$('#mp .mp-next').addEventListener('click', nextSong);
 // after a click on the Spotify player, the arrow keys come back to the slides (or the game)
 function reclaimKeys() {
   setTimeout(() => {
@@ -1252,6 +1379,8 @@ addEventListener('message', e => {
   else if (m === 'prev') goSlide(curIdx - 1);
   else if (m === 'full') $('#d-full').click();
   else if (m === 'music') toggleMusicPlayer();
+  else if (m === 'playpause') togglePlay();
+  else if (m === 'nextsong') nextSong();
   else if (m === 'exit' && !document.fullscreenElement) go('plan');
 });
 function drawSlide() {
@@ -1430,6 +1559,8 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape' && !document.fullscreenElement) go('plan');
   else if (e.key === 'f' || e.key === 'F') $('#d-full').click();
   else if (e.key === 'm' || e.key === 'M') toggleMusicPlayer();
+  else if (e.key === 'p' || e.key === 'P') togglePlay();
+  else if (e.key === 'n' || e.key === 'N') nextSong();
   else if ((e.key === 'r' || e.key === 'R') && slides[curIdx] && slides[curIdx].type === 'draw') { e.preventDefault(); if (e.shiftKey) resetDraw(); else doDraw(); }
 });
 let pt = null;
