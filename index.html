@@ -299,23 +299,23 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 #deck.calm .deck-bar button:hover{background:rgba(255,255,255,.26)}
 .deck-bar :focus-visible{outline-color:var(--coral)}
 #d-prev{margin-left:auto}
-.mp{display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 280px;opacity:.7;transition:opacity .3s}
+.mp{display:flex;align-items:center;gap:6px;min-width:0;flex:0 1 200px;color:var(--pine);opacity:.7;transition:opacity .3s}
 .mp:hover{opacity:1}
 .mp[hidden]{display:none}
 #deck.music-off .mp,#deck.music-hide .mp{opacity:0;pointer-events:none}
-.deck-bar .mp-btn{display:grid;place-items:center;width:28px;height:28px;min-width:0;padding:0;border-radius:50%;flex:none}
-.deck-bar .mp-play{background:rgba(46,79,75,.09);color:var(--pine)}
+.deck-bar .mp-btn{display:grid;place-items:center;width:22px;height:22px;min-width:0;padding:0;border-radius:50%;flex:none}
+.deck-bar .mp-play{background:transparent;color:var(--pine)}
 .deck-bar .mp-play:hover{background:rgba(46,79,75,.17)}
-.mp-btn svg{width:11px;height:11px;fill:currentColor;display:block}
+.mp-btn svg{width:9px;height:9px;fill:currentColor;display:block}
 .mp-txt{min-width:0;flex:1;line-height:1.2}
-.mp-title{font-weight:600;font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-title{font-weight:600;font-size:.7rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mp-sub{display:none;font-size:.72rem;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mp-sub.show{display:block}
-.mp-sub.warn{display:block;color:#B3261E;opacity:1}
-.mp-prog{height:2px;border-radius:1px;background:rgba(46,79,75,.12);margin-top:4px;overflow:hidden}
-.mp-prog i{display:block;height:100%;width:0;background:var(--coral);transition:width .6s linear}
-.mp-eq{display:flex;align-items:flex-end;gap:2px;height:11px;flex:none}
-.mp-eq i{width:2px;height:30%;background:var(--coral);border-radius:1px}
+.mp-sub.warn{display:block;font-weight:700;opacity:1}
+.mp-prog{height:2px;border-radius:1px;background:rgba(46,79,75,.12);margin-top:3px;overflow:hidden}
+.mp-prog i{display:block;height:100%;width:0;background:currentColor;transition:width .6s linear}
+.mp-eq{display:flex;align-items:flex-end;gap:1.5px;height:9px;flex:none}
+.mp-eq i{width:2px;height:30%;background:currentColor;border-radius:1px}
 .mp.on .mp-eq i{animation:mpEq .9s ease-in-out infinite alternate}
 .mp.on .mp-eq i:nth-child(2){animation-delay:-.3s}.mp.on .mp-eq i:nth-child(3){animation-delay:-.6s}
 @keyframes mpEq{from{height:20%}to{height:100%}}
