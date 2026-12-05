@@ -1285,6 +1285,25 @@ function startSnow() {
   window.__snowOnce = () => { if (still) frame(); };
 }
 
+/* One-time setup of the worship set (5 Dec 2026): the four songs and a Worship section right after
+   Who Wrote This?. It runs once, on whichever device opens the plan first after this change, and
+   never again (a flag in plan/main remembers), so later edits and deletions stick. */
+let seeding = false;
+async function seedWorship() {
+  if (seeding || readOnly || S.main.worshipSeeded || S.songs.length) return;
+  seeding = true;
+  try {
+    await Promise.all([
+    db.doc('songs/w1').set({"title": "Come On Ring Those Bells", "notes": "Whole song", "lyrics": "", "order": 1, "show": true}),
+    db.doc('songs/w2').set({"title": "O Come Let Us Adore Him", "notes": "Choruses only. End with \"For You alone are worthy, Christ the Lord\".", "lyrics": "O come, let us adore Him\nO come, let us adore Him\nO come, let us adore Him\nChrist the Lord\n\nFor You alone are worthy\nFor You alone are worthy\nFor You alone are worthy\nChrist the Lord", "order": 2, "show": true}),
+    db.doc('songs/w3').set({"title": "Worthy Is Your Name", "notes": "Whole song, starting from the verse", "lyrics": "", "order": 3, "show": true}),
+    db.doc('songs/w4').set({"title": "Been So Good", "notes": "Whole song, but start from the chorus", "lyrics": "", "order": 4, "show": true}),
+    db.doc('schedule/s07').set({ title: 'Worship', deck: 'worship', start: '18:25', end: '18:30', order: 7 }),
+    ]);
+    await writePatch('plan/main', { worshipSeeded: true });
+  } catch (e) { seeding = false; }
+}
+
 /* ---------- live data ---------- */
 $$('[data-path^="plan/"]').forEach(f => { f.dataset.key = f.dataset.path + '|' + f.dataset.f; });
 
@@ -1296,7 +1315,7 @@ function subscribe() {
   const got = (name, snap) => {
     seen.add(name); if (!snap.metadata || !snap.metadata.fromCache) fresh.add(name);
     if (seen.size === names.length && !ready) { ready = true; if (!readOnly) setNotice(''); }
-    if (fresh.size === names.length) { clearTimeout(slow); if (!readOnly) setNotice(''); }
+    if (fresh.size === names.length) { clearTimeout(slow); if (!readOnly) setNotice(''); seedWorship(); }
     scheduleRender();
   };
   const fail = e => {
