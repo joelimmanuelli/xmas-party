@@ -853,7 +853,8 @@ function buildSlides() {
   const order = (Array.isArray(S.gifts.order) ? S.gifts.order : []).map(id => people.find(p => p.id === id)).filter(p => p && txt(p.name));
   for (const s of slots) {
     // a games section with just one game goes straight to that game's slide
-    if (!(s.deck === 'games' && games.length === 1)) list.push({ key: 'slot-' + s.id, type: 'slot', slot: s, label: txt(s.title) });
+    // no section slide for a one-game section or for Worship: straight into the game or the songs
+    if (!(s.deck === 'games' && games.length === 1) && s.deck !== 'worship') list.push({ key: 'slot-' + s.id, type: 'slot', slot: s, label: txt(s.title) });
     // Who Wrote This? is played right here: its slide is the game's TV screen
     if (s.deck === 'games') games.forEach((g, i) => list.push(...[].concat(/who wrote this/i.test(txt(g.name))
       ? [{ key: 'jesus', type: 'jesus', label: 'Baby Jesus' }, { key: 'wwt', type: 'wwt', slot: s, label: 'Who Wrote This?' }]
@@ -861,7 +862,8 @@ function buildSlides() {
     if (s.deck === 'gifts') list.push({ key: 'draw-' + s.id, type: 'draw', slot: s, label: 'Number draw' });
     if (s.deck === 'gifts' && order.length) list.push({ key: 'order-' + s.id, type: 'order', slot: s, order, label: 'Picking order' });
     // one slide per song, with all of its lyrics
-    if (s.deck === 'worship') setList().forEach((g, i, all) => list.push({ key: 'song-' + g.id, type: 'song', song: g, n: i + 1, of: all.length, label: 'Song: ' + txt(g.title) }));
+    // a song only gets a slide once it has lyrics
+    if (s.deck === 'worship') setList().filter(g => txt(g.lyrics)).forEach((g, i, all) => list.push({ key: 'song-' + g.id, type: 'song', song: g, n: i + 1, of: all.length, label: 'Song: ' + txt(g.title) }));
   }
   if (!list.length) list.push({ key: 'cover', type: 'cover' });
   return list;
