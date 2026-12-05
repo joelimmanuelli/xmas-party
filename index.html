@@ -1357,11 +1357,32 @@ function softSnow(box) {
   };
   requestAnimationFrame(frame);
 }
+function songInto(inner, g, verses) {
+  inner.classList.add('song-slide');
+  inner.appendChild(h('h2', 'd-h2 song-title', txt(g.title)));
+  // the whole song on one slide: verses flow into as many columns as they need
+  const lines = verses.reduce((n, v) => n + v.split('\n').length + 1, 0);
+  const body = h('div', 'd-song c' + (lines > 40 ? 4 : lines > 26 ? 3 : lines > 12 ? 2 : 1));
+  verses.forEach(v => body.appendChild(h('p', 'stanza', v)));
+  inner.appendChild(body);
+}
+// lay the other song out in its place for a moment (no paint in between), note its lyric size and zoom, put this one back
+function sizeLike(inner) {
+  const other = slides[+inner.dataset.sizeLike], box = $('#slide');
+  const verses = other && other.song ? txt(other.song.lyrics).split(/\n\s*\n/).map(v => v.trim()).filter(Boolean) : [];
+  if (!verses.length) return;
+  const probe = h('div', 'slide-inner'); songInto(probe, other.song, verses);
+  box.replaceChild(probe, inner); fitSlide();
+  const px = parseFloat(getComputedStyle(probe.querySelector('.d-song')).fontSize), zoom = probe.style.zoom || '';
+  box.replaceChild(inner, probe);
+  inner.querySelector('.d-song').style.fontSize = px + 'px'; inner.style.zoom = zoom;
+}
 function fitSlide() {
   const box = $('#slide'), inner = box && box.querySelector('.slide-inner');
   if (!inner) return;
   inner.style.zoom = '';
   const limit = () => box.getBoundingClientRect().top + box.clientHeight * (inner.classList.contains('song-slide') ? 0.94 : 0.66);
+  if (inner.dataset.sizeLike) { sizeLike(inner); return; }
   for (let k = 1; k > 0.45 && inner.getBoundingClientRect().bottom > limit(); ) { k -= 0.04; inner.style.zoom = k.toFixed(2); }
 }
 addEventListener('resize', () => { if (!$('#deck').hidden) fitSlide(); });
@@ -1469,13 +1490,10 @@ function drawSlide() {
       inner.appendChild(h('h1', 'd-h1', txt(g.title)));
       if (txt(g.artist)) inner.appendChild(h('p', 'd-p dim', txt(g.artist)));
     } else {
-      inner.classList.add('song-slide');
-      inner.appendChild(h('h2', 'd-h2 song-title', txt(g.title)));
-      // the whole song on one slide: verses flow into as many columns as they need
-      const lines = verses.reduce((n, v) => n + v.split('\n').length + 1, 0);
-      const body = h('div', 'd-song c' + (lines > 40 ? 4 : lines > 26 ? 3 : lines > 12 ? 2 : 1));
-      verses.forEach(v => body.appendChild(h('p', 'stanza', v)));
-      inner.appendChild(body);
+      songInto(inner, g, verses);
+      // O Come Let Us Adore Him is short, so it would come out much bigger than the rest: it takes the next song's size
+      const nx = slides.findIndex((x, i) => i > curIdx && x.type === 'song');
+      if (/o come,? let us adore him/i.test(txt(g.title)) && nx > 0) inner.dataset.sizeLike = nx;
     }
   } else if (sl.type === 'jesus') {
     // the opening before the baby photos (KJV text, public domain); the nativity is Joel's drawing
