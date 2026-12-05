@@ -296,9 +296,9 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 .deck-bar button:hover{background:rgba(255,255,255,.26)}
 .deck-bar :focus-visible{outline-color:var(--coral)}
 #d-prev{margin-left:auto}
-.deck-music{position:absolute;right:14px;bottom:70px;width:min(320px,60vw);height:80px;border:0;border-radius:12px;z-index:20;opacity:.55;transition:opacity .3s;color-scheme:normal;background:transparent}
-.deck-music:hover,.deck-music:focus{opacity:1}
-#deck.music-off .deck-music{opacity:0;pointer-events:none}
+.deck-music{position:absolute;left:12px;bottom:8px;width:min(380px,calc(100% - 340px));min-width:240px;height:80px;z-index:20;border-radius:12px;overflow:hidden;transition:opacity .3s;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.deck-music iframe{display:block;width:100%;height:80px;border:0;border-radius:12px}
+#deck.music-off .deck-music,#deck.music-hide .deck-music{opacity:0;pointer-events:none}
 .mus{padding:12px 8px;border-top:1px solid var(--line)}
 .mus-row{display:grid;grid-template-columns:minmax(130px,210px) 1fr;gap:12px;align-items:center}
 .mus-name{font-weight:700}
@@ -425,8 +425,8 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 
     <section id="sec-music">
       <div class="sec-head"><h2>Music</h2><span class="sum" id="sum-music"></span></div>
-      <p class="hint">Paste a Spotify link (a song, album or playlist) next to a slide. The worship songs are sung live, so they have no music. In the deck, a small Spotify player sits in the bottom corner of that slide: click its play button once to start. The same link on the next slide keeps it playing. A different link switches the music, and a slide with no link is quiet. Press M in the deck to hide or show the player.</p>
-      <p class="hint">On the day, use Chrome on the laptop and log in at open.spotify.com first. Otherwise Spotify only plays 30-second previews. When Who Wrote This? has a link, the game's own tune goes quiet (its sound effects stay).</p>
+      <p class="hint">The party playlist plays on every slide except the worship songs. A mini player at the bottom left of the deck shows the song. Click its play button once to start: it carries on from slide to slide, pauses during worship, and picks up where it left off after (click play once more). When the playlist ends, it starts again. Press M in the deck to hide or show it.</p>
+      <p class="hint">To use other music on a slide, paste a different Spotify link. To make a slide quiet, clear its link. On the day, use Chrome on the laptop and log in at open.spotify.com first, or Spotify only plays 30-second previews.</p>
       <div class="rows" id="list-music"></div>
     </section>
 
@@ -871,7 +871,14 @@ function spotifyEmbed(link) {
     || /^(?:https?:\/\/)?open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(?:embed\/)?(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]{10,40})(?:[/?#].*)?$/i.exec(s);
   return m ? 'https://open.spotify.com/embed/' + m[1].toLowerCase() + '/' + m[2] + '?utm_source=generator&theme=0' : '';
 }
-const musicFor = key => /^song-/.test(key) ? '' : spotifyEmbed(S.main['music_' + key]);
+// the party playlist plays on every slide but the worship songs, unless a slide is given its own link (or cleared)
+const PARTY_PLAYLIST = 'https://open.spotify.com/playlist/1tdX2VWJCm4UIdvO8r2ZHr';
+function musicRaw(sl) {
+  if (!sl || sl.type === 'song' || sl.type === 'cover') return '';
+  const v = S.main['music_' + sl.key];
+  return v == null ? PARTY_PLAYLIST : txt(v);
+}
+const musicOf = sl => spotifyEmbed(musicRaw(sl));
 function renderMusic() {
   const box = $('#list-music'); if (!box) return;
   const all = buildSlides(), list = all.filter(s => s.type !== 'cover' && s.type !== 'song');  // worship is sung live: no music there
@@ -889,13 +896,15 @@ function renderMusic() {
       lab.append(h('span', 'mus-name'), inp); el.append(lab, h('p', 'mus-note'));
     }
     $('.mus-name', el).textContent = 'Slide ' + (all.indexOf(sl) + 1) + ': ' + sl.label;
-    const inp = $('input', el), raw = txt(S.main['music_' + sl.key]), url = spotifyEmbed(raw), note = $('.mus-note', el);
+    const inp = $('input', el), raw = musicRaw(sl), url = spotifyEmbed(raw), note = $('.mus-note', el);
     setField(inp, raw);
     let frame = $('.mus-prev', el);
-    const k = all.indexOf(sl), before = k > 0 ? musicFor(all[k - 1].key) : '';  // the slide just before it in the deck
-    const same = url && url === before, showPrev = url && !same;
+    // what played last before this slide in the deck (the player keeps its place through quiet slides)
+    const k = all.indexOf(sl), before = k > 0 ? musicOf(all[k - 1]) : '';
+    let lastUrl = ''; for (let j = k - 1; j >= 0 && !lastUrl; j--) lastUrl = musicOf(all[j]);
+    const same = url && url === before, resumes = url && !same && url === lastUrl, showPrev = url && !same && !resumes;
     note.classList.toggle('bad', !!raw && !url);
-    note.textContent = !raw ? 'Quiet' : !url ? (/spotify\.link|spoti\.fi/i.test(raw) ? "Short links don't work here. Open it, then copy the open.spotify.com link." : "That isn't a Spotify song, album or playlist link.") : same ? 'Keeps playing from the slide before.' : '';
+    note.textContent = !raw ? 'Quiet' : !url ? (/spotify\.link|spoti\.fi/i.test(raw) ? "Short links don't work here. Open it, then copy the open.spotify.com link." : "That isn't a Spotify song, album or playlist link.") : same ? 'Keeps playing from the slide before.' : resumes ? 'Picks up where it paused for worship. Click play once.' : '';
     note.hidden = !note.textContent;
     if (showPrev) {
       if (!frame) { frame = document.createElement('iframe'); frame.className = 'mus-prev'; frame.title = 'Spotify preview'; frame.loading = 'lazy'; frame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'; el.appendChild(frame); }
@@ -910,25 +919,70 @@ function renderMusic() {
   if (active && active !== document.activeElement && document.contains(active)) active.focus({ preventScroll: true });
   $('#sum-music').textContent = list.length ? withMusic + ' of ' + list.length + ' slides have music' : '';
 }
-// the deck's player: one at a time, kept while the link stays the same from slide to slide
-let musicFrame = null, musicUrl = '';
-function placeMusic() { if (musicFrame) musicFrame.style.bottom = ($('.deck-bar').offsetHeight + 12) + 'px'; }
-addEventListener('resize', placeMusic); document.addEventListener('fullscreenchange', () => setTimeout(placeMusic, 50));
-function setMusic(url) {
-  if (url === musicUrl) return;
-  musicUrl = url;
-  if (musicFrame) { musicFrame.remove(); musicFrame = null; }  // stops what was playing
-  if (!url) return;
-  const f = document.createElement('iframe');
-  f.className = 'deck-music'; f.title = 'Music (Spotify)'; f.src = url;
-  f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-  $('#deck').appendChild(f); musicFrame = f; placeMusic();
+// the deck's player: one mini player, bottom left, kept for the whole deck. Quiet slides pause it (it keeps its
+// place), the same link carries on, a new link loads in the same player. Spotify's iFrame API does the pausing;
+// if it can't load, a plain player is used, which stops on quiet slides instead.
+const spotUri = embed => { const m = /\/embed\/(\w+)\/(\w+)/.exec(embed || ''); return m ? 'spotify:' + m[1] + ':' + m[2] : ''; };
+const mp = { wrap: null, ctl: null, frame: null, url: '', want: '', st: null, endT: 0, api: null, failed: false, loading: false, creating: false, ourPause: false };
+function loadSpotifyApi() {
+  if (mp.loading) return; mp.loading = true;
+  window.onSpotifyIframeApiReady = api => { if (mp.failed) return; mp.api = api; if (deckOpen) setMusic(mp.want); };
+  const sc = document.createElement('script'); sc.src = 'https://open.spotify.com/embed/iframe-api/v1'; sc.async = true;
+  const fail = () => { if (mp.api || mp.failed) return; mp.failed = true; if (deckOpen) setMusic(mp.want); };
+  sc.onerror = fail; setTimeout(fail, 8000);
+  document.head.appendChild(sc);
 }
-// the game plays its own tune unless this slide has Spotify music
-function tellGameMusic() { if (wwtFrame) try { wwtFrame.contentWindow.postMessage({ deckMusic: !!musicFor('wwt') }, location.origin); } catch (e) {} }
+const musicFrameEl = () => mp.frame || (mp.wrap && mp.wrap.querySelector('iframe'));
+function setMusic(url) {
+  mp.want = url;
+  $('#deck').classList.toggle('music-hide', !url);
+  if (!url) {  // a quiet slide (worship): pause and keep the place
+    if (mp.ctl) { if (mp.st && !mp.st.isPaused) { mp.ourPause = true; try { mp.ctl.pause(); } catch (e) {} } }
+    else if (mp.frame) { mp.frame.remove(); mp.frame = null; mp.url = ''; }  // a plain player can't pause: stop it
+    return;
+  }
+  if (url === mp.url || mp.creating) return;  // same music carries on
+  if (!mp.api && !mp.failed) { loadSpotifyApi(); return; }  // setMusic runs again once Spotify's API is ready
+  if (!mp.wrap) { mp.wrap = h('div', 'deck-music'); $('#deck').appendChild(mp.wrap); }
+  mp.url = url;
+  if (mp.api) {
+    if (mp.ctl) { try { mp.ctl.loadUri(spotUri(url)); } catch (e) {} return; }
+    const host = document.createElement('div'); mp.wrap.appendChild(host); mp.creating = true;
+    mp.api.createController(host, { uri: spotUri(url), width: '100%', height: 80 }, ctl => {
+      mp.creating = false; mp.ctl = ctl; mp.frame = mp.wrap && mp.wrap.querySelector('iframe');
+      if (mp.frame) mp.frame.title = 'Music (Spotify)';
+      ctl.addListener('playback_update', onPlayback);
+      if (mp.want && mp.want !== mp.url) { mp.url = mp.want; try { ctl.loadUri(spotUri(mp.want)); } catch (e) {} }
+    });
+    return;
+  }
+  if (mp.frame) mp.frame.remove();
+  const f = document.createElement('iframe');
+  f.title = 'Music (Spotify)'; f.src = url; f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+  mp.wrap.appendChild(f); mp.frame = f;
+}
+// repeat: when the last song has played to its end and nothing follows, start the playlist again
+function onPlayback(e) {
+  const d = e && e.data; if (!d) return;
+  const prev = mp.st; mp.st = d;
+  if (!d.isPaused) { mp.ourPause = false; clearTimeout(mp.endT); mp.endT = 0; return; }
+  if (prev && !prev.isPaused && prev.duration > 0 && prev.position >= prev.duration - 3000 && !mp.ourPause && !mp.endT) {
+    mp.endT = setTimeout(() => {
+      mp.endT = 0;
+      if (mp.ctl && mp.st && mp.st.isPaused && !mp.ourPause && mp.want && mp.want === mp.url) { try { mp.ctl.restart(); } catch (e) {} }
+    }, 2500);
+  }
+}
+function stopMusic() {
+  clearTimeout(mp.endT); mp.endT = 0;
+  if (mp.ctl) try { mp.ctl.destroy(); } catch (e) {}
+  if (mp.wrap) mp.wrap.remove();
+  Object.assign(mp, { wrap: null, ctl: null, frame: null, url: '', want: '', st: null, creating: false, ourPause: false });
+}
 // after a click on the Spotify player, the arrow keys come back to the slides (or the game)
 function reclaimKeys() {
   setTimeout(() => {
+    const musicFrame = musicFrameEl();
     if (!deckOpen || !musicFrame || !document.hasFocus()) return;  // another app has the focus: leave it
     const ae = document.activeElement;
     let gameHas = false; try { gameHas = !!wwtFrame && wwtFrame.contentDocument.hasFocus(); } catch (e) {}
@@ -1180,7 +1234,7 @@ function showGame(on) {
     wwtFrame = document.createElement('iframe'); wwtFrame.className = 'wwt-frame'; wwtFrame.title = 'Who Wrote This? game';
     wwtFrame.src = 'game.html#host'; wwtFrame.allow = 'autoplay; fullscreen';
     wwtFrame.addEventListener('load', () => { try { wwtFrame.contentWindow.addEventListener('blur', reclaimKeys); } catch (e) {}  // the game had the keys
-      tellGameMusic(); if (!wwtFrame.hidden) try { wwtFrame.contentWindow.focus(); } catch (e) {} });
+      if (!wwtFrame.hidden) try { wwtFrame.contentWindow.focus(); } catch (e) {} });
     $('#deck').appendChild(wwtFrame);
   }
   if (!wwtFrame) return;
@@ -1202,8 +1256,8 @@ addEventListener('message', e => {
 });
 function drawSlide() {
   const sl = slides[curIdx], box = $('#slide'), inner = h('div', 'slide-inner');
-  setMusic(deckOpen ? musicFor(sl.key) : '');
-  showGame(sl.type === 'wwt'); tellGameMusic();
+  setMusic(deckOpen ? musicOf(sl) : '');
+  showGame(sl.type === 'wwt'); 
   if (sl.type === 'wwt') { box.textContent = ''; deckBare = true; if (window.__snowOnce) window.__snowOnce(); $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length; return; }
   deckBare = sl.type === 'draw' || sl.type === 'song'; if (window.__snowOnce) window.__snowOnce();
   box.classList.toggle('calm', sl.type === 'song');  // worship: dark and calm, easy to read from the back
@@ -1316,7 +1370,7 @@ function goSlide(i) { if (!slides.length) return; curIdx = Math.max(0, Math.min(
 function openDeck() {
   if (deckOpen) return;
   deckOpen = true; $('#deck').hidden = false; document.body.style.overflow = 'hidden';
-  renderDeck(); clockT = setInterval(tick, 10000); startSnow();
+  loadSpotifyApi(); renderDeck(); clockT = setInterval(tick, 10000); startSnow();
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) {}
   $('#d-nextbtn').focus({ preventScroll: true });
 }
@@ -1324,7 +1378,7 @@ function closeDeck() {
   if (!deckOpen) return;
   deckOpen = false; $('#deck').hidden = true; document.body.style.overflow = '';
   if (wwtFrame) { wwtFrame.remove(); wwtFrame = null; }  // stops its music too
-  setMusic('');
+  stopMusic();
   clearInterval(clockT); cancelAnimationFrame(snowRAF);
   try { if (wake) { wake.release(); wake = null; } } catch (e) {}
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}

@@ -601,8 +601,8 @@ const revealLabel = e => e && e.kind === 'photo' ? 'It’s' : 'Written by';
 
 /* ---------- sound: synthesised in the browser, carols are public domain ---------- */
 const Sound = (() => {
-  let ctx = null, master = null, music = null, sfx = null, timer = 0, theme = null, want = null, nextT = 0, idx = 0, beat = 0, quiet = false, btnWant = false;
-  let on = ls.get('wwt_music') !== 'off';
+  let ctx = null, master = null, music = null, sfx = null, timer = 0, theme = null, want = null, nextT = 0, idx = 0, beat = 0, quiet = true, btnWant = false;  // no tune of its own: the party playlist plays from the deck (sound effects stay)
+  let on = true;  // the music button is gone with the tune, so an old 'off' on this laptop mustn't silence the sound effects
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
   const THEMES = {
     // Silent Night (Gruber, 1818), C major, 6/8 felt in 3, music-box style
@@ -1551,7 +1551,6 @@ function hostKey(e, onButton) {
   else if (e.key === 'm' || e.key === 'M') toDeck('music');
   else if (e.key === 'Escape') toDeck('exit');
 }
-addEventListener('message', e => { if (EMBED && e.origin === location.origin && e.data && 'deckMusic' in e.data) Sound.quiet(e.data.deckMusic); });
 
 /* ---------- snow ---------- */
 (function scene() {
