@@ -483,8 +483,6 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
     <button type="button" id="d-prev" aria-label="Previous slide">‹</button>
     <span id="d-count"></span>
     <button type="button" id="d-nextbtn" aria-label="Next slide">›</button>
-    <button type="button" id="d-full">Full screen</button>
-    <button type="button" id="d-exit">Exit</button>
   </div>
 </div>
 
@@ -1393,7 +1391,7 @@ addEventListener('message', e => {
   const m = e.data.wwtDeck;
   if (m === 'next') goSlide(curIdx + 1);
   else if (m === 'prev') goSlide(curIdx - 1);
-  else if (m === 'full') $('#d-full').click();
+  else if (m === 'full') toggleFull();
   else if (m === 'music') toggleMusicPlayer();
   else if (m === 'playpause') togglePlay();
   else if (m === 'nextsong') nextSong();
@@ -1549,16 +1547,15 @@ function go(name) { try { location.hash = name === 'plan' ? curTab : name; } cat
 window.addEventListener('hashchange', () => route());
 $('nav[role="tablist"]').addEventListener('keydown', e => { if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || !e.target.matches('.tab')) return; e.preventDefault(); const i = TABS.indexOf(curTab), n = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]; goTab(n); $('[data-go="' + n + '"]').focus(); });
 $('#open-deck').addEventListener('click', () => go('deck'));
-$('#d-exit').addEventListener('click', () => go('plan'));
 $('#d-prev').addEventListener('click', () => goSlide(curIdx - 1));
 $('#d-nextbtn').addEventListener('click', () => goSlide(curIdx + 1));
-$('#d-full').addEventListener('click', () => {
+// no buttons for these any more: F (or F11) for full screen, Esc to leave the deck
+function toggleFull() {
   try {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else { const p = $('#deck').requestFullscreen && $('#deck').requestFullscreen(); if (p && p.catch) p.catch(() => {}); }
   } catch (e) {}
-});
-document.addEventListener('fullscreenchange', () => { $('#d-full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
+}
 document.addEventListener('keydown', e => {
   if (!deckOpen) return;
   // the game is on screen but the deck has the keys (after a click on the Spotify player): hand them to the game
@@ -1573,7 +1570,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Home') goSlide(0);
   else if (e.key === 'End') goSlide(slides.length - 1);
   else if (e.key === 'Escape' && !document.fullscreenElement) go('plan');
-  else if (e.key === 'f' || e.key === 'F') $('#d-full').click();
+  else if (e.key === 'f' || e.key === 'F') toggleFull();
   else if (e.key === 'm' || e.key === 'M') toggleMusicPlayer();
   else if (e.key === 'p' || e.key === 'P') togglePlay();
   else if (e.key === 'n' || e.key === 'N') nextSong();
