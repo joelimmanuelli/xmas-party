@@ -238,9 +238,15 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 .slide-inner.song-slide{max-width:min(96vw,1700px);margin:0 auto auto}
 .song-title{margin:0 0 .4em}
 .d-song{column-gap:3em;text-align:left;line-height:1.35;color:var(--teal);margin:0 auto;max-width:100%}
-.d-song.c1{columns:1;width:fit-content;font-size:clamp(1.4rem,4.8vmin,3.4rem)}
-.d-song.c2{columns:2;width:min(100%,32em);font-size:clamp(1.15rem,3.5vmin,2.5rem)}
-.d-song.c3{columns:3;width:min(100%,48em);font-size:clamp(1rem,2.7vmin,1.9rem)}
+.d-song.c1{columns:1;width:fit-content;font-size:clamp(1.6rem,6vmin,4.4rem)}
+.d-song.c2{columns:2;width:min(100%,30em);font-size:clamp(1.3rem,4.4vmin,3.2rem)}
+.d-song.c3{columns:3;width:min(100%,50em);font-size:clamp(1.1rem,3.3vmin,2.4rem)}
+.d-song.c4{columns:4;width:100%;font-size:clamp(1rem,2.9vmin,2.1rem)}
+/* worship slides: deep green, warm off-white lyrics, no snow */
+#slide.calm{background:radial-gradient(ellipse at 50% 25%,#1E3B37 0%,#132824 60%,#0D1D1A 100%)}
+#slide.calm .song-title{color:#E6C47C;font-size:clamp(1.6rem,4.6vmin,3.2rem);transform:none;opacity:.95}
+#slide.calm .d-song{color:#F6EEE4;font-weight:600;line-height:1.4;letter-spacing:.005em}
+#slide.calm .d-song .stanza{margin-bottom:1.1em}
 .d-song .stanza{margin:0 0 1em;white-space:pre-wrap;break-inside:avoid}
 .d-rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:clamp(4px,1.2vmin,12px);font-size:clamp(1.05rem,3vmin,1.95rem);line-height:1.3;font-weight:400;max-width:34em;text-align:left}
 .d-rules li{display:flex;gap:.5em;align-items:baseline}
@@ -1066,6 +1072,7 @@ function drawSlide() {
   showGame(sl.type === 'wwt');
   if (sl.type === 'wwt') { box.textContent = ''; deckBare = true; if (window.__snowOnce) window.__snowOnce(); $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length; return; }
   deckBare = sl.type === 'draw' || sl.type === 'song'; if (window.__snowOnce) window.__snowOnce();
+  box.classList.toggle('calm', sl.type === 'song');  // worship: dark and calm, easy to read from the back
   if (sl.type === 'draw' && drawUI && drawUI.key === sl.key && drawUI.max === drawMax() && box.contains(drawUI.stage)) {
     $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length; return;
   }
@@ -1134,7 +1141,7 @@ function drawSlide() {
       inner.appendChild(h('h2', 'd-h2 song-title', txt(g.title)));
       // the whole song on one slide: verses flow into as many columns as they need
       const lines = verses.reduce((n, v) => n + v.split('\n').length + 1, 0);
-      const body = h('div', 'd-song c' + (lines > 26 ? 3 : lines > 12 ? 2 : 1));
+      const body = h('div', 'd-song c' + (lines > 40 ? 4 : lines > 26 ? 3 : lines > 12 ? 2 : 1));
       verses.forEach(v => body.appendChild(h('p', 'stanza', v)));
       inner.appendChild(body);
     }
