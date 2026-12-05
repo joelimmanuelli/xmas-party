@@ -107,7 +107,7 @@ textarea{resize:vertical;min-height:90px}
 
 /* TV */
 .tv-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vmin,40px);align-items:start}
-.qr{background:var(--peach);width:clamp(200px,44vmin,470px);aspect-ratio:1}
+.qr{background:transparent;width:clamp(200px,44vmin,470px);aspect-ratio:1}  /* see-through, so elves' name tags passing behind it stay whole */
 .joinbox{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center}
 .lobby-head{text-align:center}
 .lobby-head h1{display:inline-block}
@@ -177,8 +177,9 @@ body.tv[data-scene="full"] .wrap{padding-bottom:20vh}
 .smoke{animation:smoke 4s ease-out infinite;transform-box:fill-box;transform-origin:center}
 .smoke.s2{animation-delay:1.3s}.smoke.s3{animation-delay:2.6s}
 @keyframes smoke{0%{transform:translate(0,0) scale(.6);opacity:0}20%{opacity:.8}100%{transform:translate(-14px,-46px) scale(1.6);opacity:0}}
-#elves{position:fixed;left:0;right:0;bottom:0;height:30vh;pointer-events:none;z-index:2;overflow:hidden}
+#elves{position:fixed;left:0;right:0;bottom:0;height:30vh;pointer-events:none;z-index:2;overflow:hidden;overflow-x:clip;overflow-y:visible}  /* name tags may poke out above the strip */
 #garland{z-index:4}
+body[data-screen="lobby"] #elves{z-index:4}  /* in the lobby, elves and their name tags walk in front of the QR and the players card */
 .elf{position:absolute;left:0;bottom:var(--y);width:var(--w);animation:stroll var(--d) linear infinite;animation-delay:var(--dl)}
 .elf .flip{animation:face var(--d) step-end infinite;animation-delay:var(--dl)}
 .elf .pop{position:relative}
