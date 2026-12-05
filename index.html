@@ -145,6 +145,8 @@ a.btn,a.add{display:inline-block;text-decoration:none}
 
 /* games */
 .lyrics.f{min-height:7em;line-height:1.45}
+.song-notes{display:flex;gap:8px;align-items:center;margin:6px 0}
+.song-notes input{flex:1}
 .song-meta .f{max-width:110px}
 .game{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:2px 10px;padding:12px 0}
 .game-body{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -171,7 +173,7 @@ a.btn,a.add{display:inline-block;text-decoration:none}
 /* removed sections: Schedule, Games, Food, Worship and To decide (an old Food or Worship share link shows a short note).
    The three schedule slots stay in the database: they set the deck's order and the Sharing slide's text. */
 #sec-schedule,#sec-games,#sec-todo{display:none!important}
-#sec-food > :not(.gone-note), #sec-worship > :not(.gone-note){display:none!important}
+#sec-food > :not(.gone-note){display:none!important}
 .gone-note{margin:40px 0;font-size:1.1rem;opacity:.8}
 /* gifts */
 .gift-top{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:8px 20px;margin-bottom:14px}
@@ -233,6 +235,13 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 .d-lyrics{margin:0;font-size:clamp(1.3rem,5vmin,3.3rem);line-height:1.4;white-space:pre-wrap;color:var(--teal);max-width:26em;overflow-wrap:anywhere}
 .d-lyrics.long{font-size:clamp(1.1rem,3.8vmin,2.5rem)}
 .d-lyrics.xlong{font-size:clamp(1rem,3vmin,2rem)}
+.slide-inner.song-slide{max-width:min(96vw,1700px);margin:0 auto auto}
+.song-title{margin:0 0 .4em}
+.d-song{column-gap:3em;text-align:left;line-height:1.35;color:var(--teal);margin:0 auto;max-width:100%}
+.d-song.c1{columns:1;width:fit-content;font-size:clamp(1.4rem,4.8vmin,3.4rem)}
+.d-song.c2{columns:2;width:min(100%,32em);font-size:clamp(1.15rem,3.5vmin,2.5rem)}
+.d-song.c3{columns:3;width:min(100%,48em);font-size:clamp(1rem,2.7vmin,1.9rem)}
+.d-song .stanza{margin:0 0 1em;white-space:pre-wrap;break-inside:avoid}
 .d-rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:clamp(4px,1.2vmin,12px);font-size:clamp(1.05rem,3vmin,1.95rem);line-height:1.3;font-weight:400;max-width:34em;text-align:left}
 .d-rules li{display:flex;gap:.5em;align-items:baseline}
 .slide-inner.at-top{margin:0 auto auto}
@@ -318,6 +327,7 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
   <div class="wrap">
     <nav aria-label="Sections" role="tablist">
       <button class="tab" type="button" role="tab" data-go="game" aria-controls="sec-game">Who Wrote This?</button>
+      <button class="tab" type="button" role="tab" data-go="worship" aria-controls="sec-worship">Worship</button>
       <button class="tab" type="button" role="tab" data-go="gifts" aria-controls="sec-gifts">Gift exchange</button>
     </nav>
     <button class="btn-party" type="button" id="open-deck">Deck</button>
@@ -368,9 +378,8 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
     </section>
 
     <section id="sec-worship">
-      <p class="gone-note">This list is no longer in use. Thanks!</p>
       <div class="sec-head"><h2>Worship set</h2><span class="sum" id="sum-songs"></span><button class="share act" type="button" data-share="worship">Copy link to share</button></div>
-      <p class="hint">Songs play in this order. Paste the lyrics with a blank line between verses: each verse becomes its own slide in the deck.</p>
+      <p class="hint">Songs play in this order, one slide per song. Paste the lyrics for the part you'll sing, with a blank line between verses. Notes are for the band and don't go on the slide.</p>
       <div class="rows" id="list-songs"></div>
       <p class="empty" id="empty-songs" hidden>No songs yet. Add the first one in the set.</p>
       <button class="add" type="button" data-add="songs">+ Add a song</button>
@@ -472,6 +481,7 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
         <label class="inline">Led by <input class="f" data-f="lead" placeholder="Name"></label>
         <label class="check"><input type="checkbox" data-f="show"> <span class="show-label">Show in deck</span></label>
       </div>
+      <label class="inline song-notes">Notes <input class="f" data-f="notes" placeholder="e.g. Whole song, start from the chorus"></label>
       <textarea class="f lyrics" rows="4" data-f="lyrics" placeholder="Paste lyrics here. Leave a blank line between verses." aria-label="Lyrics"></textarea>
     </div>
     <button class="del" type="button" data-del aria-label="Delete this song">×</button>
@@ -850,11 +860,8 @@ function buildSlides() {
       : { key: 'game-' + g.id, type: 'game', slot: s, game: g, n: i + 1, of: games.length, label: 'Game: ' + txt(g.name) })));
     if (s.deck === 'gifts') list.push({ key: 'draw-' + s.id, type: 'draw', slot: s, label: 'Number draw' });
     if (s.deck === 'gifts' && order.length) list.push({ key: 'order-' + s.id, type: 'order', slot: s, order, label: 'Picking order' });
-    if (s.deck === 'worship') setList().forEach((g, i, all) => {
-      const verses = txt(g.lyrics).split(/\n\s*\n/).map(v => v.trim()).filter(Boolean);
-      if (!verses.length) list.push({ key: 'song-' + g.id, type: 'song', song: g, n: i + 1, of: all.length, label: 'Song: ' + txt(g.title) });
-      verses.forEach((v, k) => list.push({ key: 'song-' + g.id + '-' + k, type: 'song', song: g, n: i + 1, of: all.length, verse: v, k: k + 1, m: verses.length, label: k ? txt(g.title) + ' (' + (k + 1) + '/' + verses.length + ')' : 'Song: ' + txt(g.title) }));
-    });
+    // one slide per song, with all of its lyrics
+    if (s.deck === 'worship') setList().forEach((g, i, all) => list.push({ key: 'song-' + g.id, type: 'song', song: g, n: i + 1, of: all.length, label: 'Song: ' + txt(g.title) }));
   }
   if (!list.length) list.push({ key: 'cover', type: 'cover' });
   return list;
@@ -1028,8 +1035,8 @@ function fitSlide() {
   const box = $('#slide'), inner = box && box.querySelector('.slide-inner');
   if (!inner) return;
   inner.style.zoom = '';
-  const limit = () => box.getBoundingClientRect().top + box.clientHeight * 0.66;
-  for (let k = 1; k > 0.6 && inner.getBoundingClientRect().bottom > limit(); ) { k -= 0.04; inner.style.zoom = k.toFixed(2); }
+  const limit = () => box.getBoundingClientRect().top + box.clientHeight * (inner.classList.contains('song-slide') ? 0.94 : 0.66);
+  for (let k = 1; k > 0.45 && inner.getBoundingClientRect().bottom > limit(); ) { k -= 0.04; inner.style.zoom = k.toFixed(2); }
 }
 addEventListener('resize', () => { if (!$('#deck').hidden) fitSlide(); });
 document.fonts && document.fonts.ready.then(() => { if (!$('#deck').hidden) fitSlide(); });
@@ -1064,7 +1071,7 @@ function drawSlide() {
   const sl = slides[curIdx], box = $('#slide'), inner = h('div', 'slide-inner');
   showGame(sl.type === 'wwt');
   if (sl.type === 'wwt') { box.textContent = ''; deckBare = true; if (window.__snowOnce) window.__snowOnce(); $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length; return; }
-  deckBare = sl.type === 'draw'; if (window.__snowOnce) window.__snowOnce();
+  deckBare = sl.type === 'draw' || sl.type === 'song'; if (window.__snowOnce) window.__snowOnce();
   if (sl.type === 'draw' && drawUI && drawUI.key === sl.key && drawUI.max === drawMax() && box.contains(drawUI.stage)) {
     $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length; return;
   }
@@ -1123,15 +1130,19 @@ function drawSlide() {
     if (txt(g.how)) inner.appendChild(/\n/.test(txt(g.how)) ? rulesList(txt(g.how)) : h('p', 'd-p', txt(g.how)));
     if (txt(g.lead)) inner.appendChild(h('p', 'd-p small dim', 'Led by ' + txt(g.lead)));
   } else if (sl.type === 'song') {
-    const g = sl.song;
-    if (!sl.verse) {
+    const g = sl.song, verses = txt(g.lyrics).split(/\n\s*\n/).map(v => v.trim()).filter(Boolean);
+    if (!verses.length) {
       inner.appendChild(h('p', 'd-eyebrow', 'Song ' + sl.n + ' of ' + sl.of));
       inner.appendChild(h('h1', 'd-h1', txt(g.title)));
       if (txt(g.artist)) inner.appendChild(h('p', 'd-p dim', txt(g.artist)));
     } else {
-      inner.appendChild(h('p', 'd-eyebrow', txt(g.title) + (sl.m > 1 ? ' · ' + sl.k + ' / ' + sl.m : '')));
-      const lines = sl.verse.split('\n').length;
-      inner.appendChild(h('p', 'd-lyrics' + (lines > 8 ? ' xlong' : lines > 5 ? ' long' : ''), sl.verse));
+      inner.classList.add('song-slide');
+      inner.appendChild(h('h2', 'd-h2 song-title', txt(g.title)));
+      // the whole song on one slide: verses flow into as many columns as they need
+      const lines = verses.reduce((n, v) => n + v.split('\n').length + 1, 0);
+      const body = h('div', 'd-song c' + (lines > 26 ? 3 : lines > 12 ? 2 : 1));
+      verses.forEach(v => body.appendChild(h('p', 'stanza', v)));
+      inner.appendChild(body);
     }
   } else if (sl.type === 'jesus') {
     // the opening before the baby photos (KJV text, public domain); the nativity is Joel's drawing
@@ -1180,7 +1191,7 @@ function closeDeck() {
   try { if (wake) { wake.release(); wake = null; } } catch (e) {}
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
 }
-const TABS = ['game', 'gifts'];
+const TABS = ['game', 'worship', 'gifts'];
 let curTab = 'game';
 function showTab(name) {
   // an old Food or Worship share link shows only that (now retired) section, never the plan
