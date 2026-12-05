@@ -601,7 +601,7 @@ const revealLabel = e => e && e.kind === 'photo' ? 'It’s' : 'Written by';
 
 /* ---------- sound: synthesised in the browser, carols are public domain ---------- */
 const Sound = (() => {
-  let ctx = null, master = null, music = null, sfx = null, timer = 0, theme = null, want = null, nextT = 0, idx = 0, beat = 0;
+  let ctx = null, master = null, music = null, sfx = null, timer = 0, theme = null, want = null, nextT = 0, idx = 0, beat = 0, quiet = false, btnWant = false;
   let on = ls.get('wwt_music') !== 'off';
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
   const THEMES = {
@@ -664,7 +664,7 @@ const Sound = (() => {
   }
   function startTheme() {
     clearInterval(timer); timer = 0; theme = null;
-    if (!want || !on || !ensure()) return;
+    if (!want || !on || quiet || !ensure()) return;
     theme = want; idx = 0; beat = 0; nextT = ctx.currentTime + 0.15;
     schedule(); timer = setInterval(schedule, 120);
   }
@@ -674,7 +674,9 @@ const Sound = (() => {
   paint();
   const fx = f => { if (!on || !ensure()) return; try { f(ctx.currentTime + 0.02); } catch (e) {} };
   return {
-    showButton(v) { btn.hidden = !v; },
+    showButton(v) { btnWant = v; btn.hidden = !v || quiet; },
+    // the party deck is playing Spotify music: no tune of our own (sound effects stay)
+    quiet(v) { v = !!v; if (v === quiet) return; quiet = v; btn.hidden = !btnWant || v; if (v) { clearInterval(timer); timer = 0; theme = null; } else if (want && on && ctx && ctx.state === 'running') startTheme(); },
     unlock() { if (!on) return; const fresh = !ctx || ctx.state !== 'running'; if (ensure() && fresh && want && !theme) startTheme(); },
     theme(name) { if (want === name) { if (name && !theme && ctx && ctx.state === 'running') startTheme(); return; } want = name; if (ctx && ctx.state === 'running') startTheme(); else if (!name) { clearInterval(timer); timer = 0; theme = null; } },
     join: () => fx(t => { bell(t, 79, 0.4, sfx, 0.5); bell(t + 0.14, 84, 0.6, sfx, 0.45); }),
@@ -1253,7 +1255,7 @@ function hostRender() {
   if (IN_DECK && (phase === 'start' || phase === 'intro')) {
     syncElves([]); Sound.theme(null);
     if (!skipping) { skipping = true; (phase === 'intro' ? goPhase(null, 'intro', { phase: 'lobby' }) : newGame(null, 'lobby')).finally(() => { skipping = false; }); }
-    return show('opening-' + (st.gid || 'none'), w => w.appendChild(h('p', 'lead', 'Getting the game ready…')));
+    return show('opening-' + ((st && st.gid) || 'none'), w => w.appendChild(h('p', 'lead', 'Getting the game ready…')));
   }
   if (phase === 'start') { syncElves([]); Sound.theme(null); return show('in-start', w => hostIntro(w)); }
   if (phase === 'intro') { syncElves([]); Sound.theme(null); return show('in-' + st.gid, w => hostIntro(w)); }
@@ -1526,21 +1528,30 @@ const EMBED = window.parent !== window;
 const toDeck = m => { if (EMBED) try { parent.postMessage({ wwtDeck: m }, location.origin); } catch (e) {} };
 document.addEventListener('keydown', e => {
   if (!HOST || e.target.matches('input,textarea,select')) return;
+  hostKey(e, e.target.matches('button'));
+});
+// keys pressed while the deck has the focus (say, after a click on its Spotify player) are passed on to here
+addEventListener('message', e => {
+  if (HOST && EMBED && e.origin === location.origin && e.data && typeof e.data.deckKey === 'string') hostKey({ key: e.data.deckKey, preventDefault() {} }, false);
+});
+function hostKey(e, onButton) {
   if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter' || e.key === 'PageDown') {
     const st = (game().st || {});
-    if (st.phase === 'reveal' && !e.target.matches('button')) { e.preventDefault(); advance(); }
-    else if ((!st.phase || st.phase === 'off' || st.phase === 'intro') && !e.target.matches('button')) {
+    if (st.phase === 'reveal' && !onButton) { e.preventDefault(); advance(); }
+    else if ((!st.phase || st.phase === 'off' || st.phase === 'intro') && !onButton) {
       e.preventDefault(); Sound.unlock();
       if (st.phase === 'intro') goPhase(null, 'intro', { phase: 'lobby' });
       else if (!opening) { opening = true; newGame(null, 'lobby').finally(() => { opening = false; }); }
     }
     // after the winners, the right arrow moves the deck on to the next slide
-    else if (st.phase === 'done' && !e.target.matches('button')) { e.preventDefault(); toDeck('next'); }
+    else if (st.phase === 'done' && !onButton) { e.preventDefault(); toDeck('next'); }
   }
   else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); toDeck('prev'); }
   else if (e.key === 'f' || e.key === 'F') toDeck('full');
+  else if (e.key === 'm' || e.key === 'M') toDeck('music');
   else if (e.key === 'Escape') toDeck('exit');
-});
+}
+addEventListener('message', e => { if (EMBED && e.origin === location.origin && e.data && 'deckMusic' in e.data) Sound.quiet(e.data.deckMusic); });
 
 /* ---------- snow ---------- */
 (function scene() {

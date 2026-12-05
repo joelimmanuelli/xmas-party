@@ -296,6 +296,16 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 .deck-bar button:hover{background:rgba(255,255,255,.26)}
 .deck-bar :focus-visible{outline-color:var(--coral)}
 #d-prev{margin-left:auto}
+.deck-music{position:absolute;right:14px;bottom:70px;width:min(320px,60vw);height:80px;border:0;border-radius:12px;z-index:20;opacity:.55;transition:opacity .3s;color-scheme:normal;background:transparent}
+.deck-music:hover,.deck-music:focus{opacity:1}
+#deck.music-off .deck-music{opacity:0;pointer-events:none}
+.mus{padding:12px 8px;border-top:1px solid var(--line)}
+.mus-row{display:grid;grid-template-columns:minmax(130px,210px) 1fr;gap:12px;align-items:center}
+.mus-name{font-weight:700}
+.mus-note{margin:6px 0 0;font-size:.85rem;color:var(--muted)}
+.mus-note.bad{color:#B3261E}
+.mus-prev{display:block;width:100%;max-width:440px;height:80px;border:0;border-radius:12px;margin-top:8px}
+@media (max-width:600px){.mus-row{grid-template-columns:1fr;gap:6px}}
 .wwt-frame{position:absolute;left:0;top:0;width:100%;height:calc(100% - 56px);border:0;display:block;background:#FAE6DC;z-index:3}
 .wwt-frame[hidden]{display:none}
 #d-next{flex:1;min-width:0;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -338,6 +348,7 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
       <button class="tab" type="button" role="tab" data-go="game" aria-controls="sec-game">Who Wrote This?</button>
       <button class="tab" type="button" role="tab" data-go="worship" aria-controls="sec-worship">Worship</button>
       <button class="tab" type="button" role="tab" data-go="gifts" aria-controls="sec-gifts">Gift exchange</button>
+      <button class="tab" type="button" role="tab" data-go="music" aria-controls="sec-music">Music</button>
     </nav>
     <button class="btn-party" type="button" id="open-deck">Deck</button>
   </div>
@@ -410,6 +421,13 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
         <button class="btn act" type="button" id="draw">Draw picking order</button>
       </div>
       <div class="order-out" id="order-out" hidden><strong>Picking order</strong><ol id="order-list"></ol></div>
+    </section>
+
+    <section id="sec-music">
+      <div class="sec-head"><h2>Music</h2><span class="sum" id="sum-music"></span></div>
+      <p class="hint">Paste a Spotify link (a song, album or playlist) next to a slide. The worship songs are sung live, so they have no music. In the deck, a small Spotify player sits in the bottom corner of that slide: click its play button once to start. The same link on the next slide keeps it playing. A different link switches the music, and a slide with no link is quiet. Press M in the deck to hide or show the player.</p>
+      <p class="hint">On the day, use Chrome on the laptop and log in at open.spotify.com first. Otherwise Spotify only plays 30-second previews. When Who Wrote This? has a link, the game's own tune goes quiet (its sound effects stay).</p>
+      <div class="rows" id="list-music"></div>
     </section>
 
     <section id="sec-todo">
@@ -742,6 +760,8 @@ function render() {
   syncList('songs', songs, () => {});  // just a title and lyrics now
   $('#sum-songs').textContent = songs.length ? songs.length + (songs.length === 1 ? ' song' : ' songs') : '';
 
+  renderMusic();
+
   // food
   const food = byOrder(S.food);
   syncList('food', food);
@@ -842,6 +862,85 @@ $('#draw').addEventListener('click', () => {
   disarm();
 });
 
+/* ---------- music: a Spotify player per slide ----------
+   Links live in plan/main as music_<slide key>. Spotify only plays full songs when someone clicks its own
+   play button (playing it from code gives 30-second previews), so the deck shows the player and you click it. */
+function spotifyEmbed(link) {
+  const s = txt(link); if (!s) return '';
+  const m = /^spotify:(track|album|playlist|artist|episode|show):([A-Za-z0-9]{10,40})$/i.exec(s)
+    || /^(?:https?:\/\/)?open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(?:embed\/)?(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]{10,40})(?:[/?#].*)?$/i.exec(s);
+  return m ? 'https://open.spotify.com/embed/' + m[1].toLowerCase() + '/' + m[2] + '?utm_source=generator&theme=0' : '';
+}
+const musicFor = key => /^song-/.test(key) ? '' : spotifyEmbed(S.main['music_' + key]);
+function renderMusic() {
+  const box = $('#list-music'); if (!box) return;
+  const all = buildSlides(), list = all.filter(s => s.type !== 'cover' && s.type !== 'song');  // worship is sung live: no music there
+  const have = new Map([...box.children].map(el => [el.dataset.k, el]));
+  const active = document.activeElement;
+  let prev = null, withMusic = 0;
+  list.forEach((sl, i) => {
+    let el = have.get(sl.key);
+    if (el) have.delete(sl.key);
+    else {
+      el = h('div', 'mus'); el.dataset.k = sl.key;
+      const lab = h('label', 'mus-row'), inp = document.createElement('input');
+      inp.className = 'f'; inp.type = 'url'; inp.placeholder = 'Paste a Spotify link'; inp.autocomplete = 'off'; inp.spellcheck = false;
+      inp.dataset.path = 'plan/main'; inp.dataset.f = 'music_' + sl.key; inp.dataset.key = 'plan/main|music_' + sl.key; inp.id = 'music-' + sl.key;
+      lab.append(h('span', 'mus-name'), inp); el.append(lab, h('p', 'mus-note'));
+    }
+    $('.mus-name', el).textContent = 'Slide ' + (all.indexOf(sl) + 1) + ': ' + sl.label;
+    const inp = $('input', el), raw = txt(S.main['music_' + sl.key]), url = spotifyEmbed(raw), note = $('.mus-note', el);
+    setField(inp, raw);
+    let frame = $('.mus-prev', el);
+    const k = all.indexOf(sl), before = k > 0 ? musicFor(all[k - 1].key) : '';  // the slide just before it in the deck
+    const same = url && url === before, showPrev = url && !same;
+    note.classList.toggle('bad', !!raw && !url);
+    note.textContent = !raw ? 'Quiet' : !url ? (/spotify\.link|spoti\.fi/i.test(raw) ? "Short links don't work here. Open it, then copy the open.spotify.com link." : "That isn't a Spotify song, album or playlist link.") : same ? 'Keeps playing from the slide before.' : '';
+    note.hidden = !note.textContent;
+    if (showPrev) {
+      if (!frame) { frame = document.createElement('iframe'); frame.className = 'mus-prev'; frame.title = 'Spotify preview'; frame.loading = 'lazy'; frame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'; el.appendChild(frame); }
+      if (frame.getAttribute('src') !== url) frame.setAttribute('src', url);
+    } else if (frame) frame.remove();
+    if (url) withMusic++;
+    const want = prev ? prev.nextSibling : box.firstChild;
+    if (el !== want) box.insertBefore(el, want);
+    prev = el;
+  });
+  have.forEach(el => el.remove());
+  if (active && active !== document.activeElement && document.contains(active)) active.focus({ preventScroll: true });
+  $('#sum-music').textContent = list.length ? withMusic + ' of ' + list.length + ' slides have music' : '';
+}
+// the deck's player: one at a time, kept while the link stays the same from slide to slide
+let musicFrame = null, musicUrl = '';
+function placeMusic() { if (musicFrame) musicFrame.style.bottom = ($('.deck-bar').offsetHeight + 12) + 'px'; }
+addEventListener('resize', placeMusic); document.addEventListener('fullscreenchange', () => setTimeout(placeMusic, 50));
+function setMusic(url) {
+  if (url === musicUrl) return;
+  musicUrl = url;
+  if (musicFrame) { musicFrame.remove(); musicFrame = null; }  // stops what was playing
+  if (!url) return;
+  const f = document.createElement('iframe');
+  f.className = 'deck-music'; f.title = 'Music (Spotify)'; f.src = url;
+  f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+  $('#deck').appendChild(f); musicFrame = f; placeMusic();
+}
+// the game plays its own tune unless this slide has Spotify music
+function tellGameMusic() { if (wwtFrame) try { wwtFrame.contentWindow.postMessage({ deckMusic: !!musicFor('wwt') }, location.origin); } catch (e) {} }
+// after a click on the Spotify player, the arrow keys come back to the slides (or the game)
+function reclaimKeys() {
+  setTimeout(() => {
+    if (!deckOpen || !musicFrame || !document.hasFocus()) return;  // another app has the focus: leave it
+    const ae = document.activeElement;
+    let gameHas = false; try { gameHas = !!wwtFrame && wwtFrame.contentDocument.hasFocus(); } catch (e) {}
+    // the focus is inside a frame but not the game: that's the Spotify player
+    if (!(ae === musicFrame || (ae && ae.tagName === 'IFRAME' && !gameHas))) return;
+    // back to the deck; on the game slide the deck hands the keys on to the game
+    $('#d-nextbtn').focus({ preventScroll: true });
+  }, 350);
+}
+addEventListener('blur', reclaimKeys);  // the deck had the keys
+function toggleMusicPlayer() { $('#deck').classList.toggle('music-off'); }
+
 /* ---------- party mode ---------- */
 let deckOpen = false, slides = [], curKey = 'cover', curIdx = 0, clockT = 0, snowRAF = 0, wake = null, lastLiveId = null;
 const slotsInDeck = () => sortedSchedule().filter(s => (s.deck || 'plain') !== 'off' && txt(s.title));
@@ -860,7 +959,7 @@ function buildSlides() {
     if (s.deck === 'games') games.forEach((g, i) => list.push(...[].concat(/who wrote this/i.test(txt(g.name))
       ? [{ key: 'jesus', type: 'jesus', label: 'Baby Jesus' }, { key: 'wwt', type: 'wwt', slot: s, label: 'Who Wrote This?' }]
       : { key: 'game-' + g.id, type: 'game', slot: s, game: g, n: i + 1, of: games.length, label: 'Game: ' + txt(g.name) })));
-    if (s.deck === 'gifts') list.push({ key: 'draw-' + s.id, type: 'draw', slot: s, label: 'Number draw' });
+    if (s.deck === 'gifts') list.push({ key: 'draw-' + s.id, type: 'draw', slot: s, label: 'Shake the tree!' });
     if (s.deck === 'gifts' && order.length) list.push({ key: 'order-' + s.id, type: 'order', slot: s, order, label: 'Picking order' });
     // one slide per song, with all of its lyrics
     // a song only gets a slide once it has lyrics
@@ -1080,7 +1179,8 @@ function showGame(on) {
   if (on && !wwtFrame) {
     wwtFrame = document.createElement('iframe'); wwtFrame.className = 'wwt-frame'; wwtFrame.title = 'Who Wrote This? game';
     wwtFrame.src = 'game.html#host'; wwtFrame.allow = 'autoplay; fullscreen';
-    wwtFrame.addEventListener('load', () => { if (!wwtFrame.hidden) try { wwtFrame.contentWindow.focus(); } catch (e) {} });
+    wwtFrame.addEventListener('load', () => { try { wwtFrame.contentWindow.addEventListener('blur', reclaimKeys); } catch (e) {}  // the game had the keys
+      tellGameMusic(); if (!wwtFrame.hidden) try { wwtFrame.contentWindow.focus(); } catch (e) {} });
     $('#deck').appendChild(wwtFrame);
   }
   if (!wwtFrame) return;
@@ -1097,11 +1197,13 @@ addEventListener('message', e => {
   if (m === 'next') goSlide(curIdx + 1);
   else if (m === 'prev') goSlide(curIdx - 1);
   else if (m === 'full') $('#d-full').click();
+  else if (m === 'music') toggleMusicPlayer();
   else if (m === 'exit' && !document.fullscreenElement) go('plan');
 });
 function drawSlide() {
   const sl = slides[curIdx], box = $('#slide'), inner = h('div', 'slide-inner');
-  showGame(sl.type === 'wwt');
+  setMusic(deckOpen ? musicFor(sl.key) : '');
+  showGame(sl.type === 'wwt'); tellGameMusic();
   if (sl.type === 'wwt') { box.textContent = ''; deckBare = true; if (window.__snowOnce) window.__snowOnce(); $('#d-count').textContent = (curIdx + 1) + ' / ' + slides.length; return; }
   deckBare = sl.type === 'draw' || sl.type === 'song'; if (window.__snowOnce) window.__snowOnce();
   box.classList.toggle('calm', sl.type === 'song');  // worship: dark and calm, easy to read from the back
@@ -1222,11 +1324,12 @@ function closeDeck() {
   if (!deckOpen) return;
   deckOpen = false; $('#deck').hidden = true; document.body.style.overflow = '';
   if (wwtFrame) { wwtFrame.remove(); wwtFrame = null; }  // stops its music too
+  setMusic('');
   clearInterval(clockT); cancelAnimationFrame(snowRAF);
   try { if (wake) { wake.release(); wake = null; } } catch (e) {}
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
 }
-const TABS = ['game', 'worship', 'gifts'];
+const TABS = ['game', 'worship', 'gifts', 'music'];
 let curTab = 'game';
 function showTab(name) {
   // an old Food or Worship share link shows only that (now retired) section, never the plan
@@ -1259,12 +1362,20 @@ $('#d-full').addEventListener('click', () => {
 document.addEventListener('fullscreenchange', () => { $('#d-full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
 document.addEventListener('keydown', e => {
   if (!deckOpen) return;
+  // the game is on screen but the deck has the keys (after a click on the Spotify player): hand them to the game
+  if (wwtFrame && !wwtFrame.hidden && slides[curIdx] && slides[curIdx].type === 'wwt' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
+    if ([' ', 'ArrowRight', 'ArrowLeft', 'Enter', 'PageDown', 'PageUp'].includes(e.key)) e.preventDefault();
+    try { wwtFrame.contentWindow.postMessage({ deckKey: e.key }, location.origin); } catch (err) {}
+    return;
+  }
   if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; e.preventDefault(); goSlide(curIdx + 1); }
   else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); goSlide(curIdx - 1); }
   else if (e.key === 'Home') goSlide(0);
   else if (e.key === 'End') goSlide(slides.length - 1);
   else if (e.key === 'Escape' && !document.fullscreenElement) go('plan');
   else if (e.key === 'f' || e.key === 'F') $('#d-full').click();
+  else if (e.key === 'm' || e.key === 'M') toggleMusicPlayer();
   else if ((e.key === 'r' || e.key === 'R') && slides[curIdx] && slides[curIdx].type === 'draw') { e.preventDefault(); if (e.shiftKey) resetDraw(); else doDraw(); }
 });
 let pt = null;
