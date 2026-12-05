@@ -291,23 +291,26 @@ h3{font:700 .8rem var(--font-body);letter-spacing:.06em;text-transform:uppercase
 @media (max-width:760px){.d-two{grid-template-columns:minmax(0,1fr)}}
 .d-rules li::before{content:"\2605";color:var(--coral);flex:none;font-size:.85em}
 .d-rules li:nth-child(even)::before{content:"\2726"}
-.deck-bar{position:relative;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--pine);color:#F2F7F5;font-size:.95rem;font-weight:400}
-.deck-bar button{font-weight:700;font-size:.9rem;color:inherit;background:rgba(255,255,255,.14);border:0;border-radius:8px;padding:9px 12px;min-width:42px;cursor:pointer;white-space:nowrap}
-.deck-bar button:hover{background:rgba(255,255,255,.26)}
+.deck-bar{position:relative;display:flex;align-items:center;gap:8px;padding:10px 12px;background:transparent;color:var(--pine);font-size:.95rem;font-weight:400}
+.deck-bar button{font-weight:700;font-size:.9rem;color:inherit;background:rgba(46,79,75,.09);border:0;border-radius:8px;padding:9px 12px;min-width:42px;cursor:pointer;white-space:nowrap}
+.deck-bar button:hover{background:rgba(46,79,75,.17)}
+#deck.calm .deck-bar{color:#F2F7F5}
+#deck.calm .deck-bar button{background:rgba(255,255,255,.14)}
+#deck.calm .deck-bar button:hover{background:rgba(255,255,255,.26)}
 .deck-bar :focus-visible{outline-color:var(--coral)}
 #d-prev{margin-left:auto}
 .mp{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 460px;transition:opacity .3s}
 .mp[hidden]{display:none}
 #deck.music-off .mp,#deck.music-hide .mp{opacity:0;pointer-events:none}
 .deck-bar .mp-btn{display:grid;place-items:center;width:38px;height:38px;min-width:0;padding:0;border-radius:50%;flex:none}
-.deck-bar .mp-play{background:#F2F7F5;color:var(--pine)}
-.deck-bar .mp-play:hover{background:#fff}
+.deck-bar .mp-play{background:var(--pine);color:#fff}
+.deck-bar .mp-play:hover{background:#22403C}
 .mp-btn svg{width:16px;height:16px;fill:currentColor;display:block}
 .mp-txt{min-width:0;flex:1;line-height:1.2}
 .mp-title{font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mp-sub{font-size:.8rem;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mp-sub.warn{color:#FFC9B8;opacity:1}
-.mp-prog{height:3px;border-radius:2px;background:rgba(255,255,255,.18);margin-top:5px;overflow:hidden}
+.mp-sub.warn{color:#B3261E;opacity:1}
+.mp-prog{height:3px;border-radius:2px;background:rgba(46,79,75,.15);margin-top:5px;overflow:hidden}
 .mp-prog i{display:block;height:100%;width:0;background:var(--coral);transition:width .6s linear}
 .mp-eq{display:flex;align-items:flex-end;gap:2px;height:16px;flex:none}
 .mp-eq i{width:3px;height:30%;background:var(--coral);border-radius:1px}
@@ -959,6 +962,9 @@ function renderMusic() {
 // they've all played; otherwise it plays the playlist in order and starts it again at the end.
 const PARTY_SONGS = ['Joy To The World', 'Hark', 'Seasons', 'Prince Of Heaven', 'O Come All Ye Faithful', 'Noel', 'When I Think Upon Christmas', 'Silent Night (with Saviour King)', 'Arrival', 'O Holy Night', 'Peace Upon The Earth'];
 const PARTY_ARTIST = 'Hillsong Worship · Instrumental';
+// each song's length in seconds, in the same order: no two are within 5 seconds, so the length tells which song is on
+const PARTY_SECS = [227, 304, 276, 368, 263, 241, 236, 429, 440, 335, 250];
+const songByLength = ms => { const i = PARTY_SECS.findIndex(x => Math.abs(ms / 1000 - x) <= 2.5); return i < 0 ? '' : PARTY_SONGS[i]; };
 const ICON_PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></svg>', ICON_PAUSE = '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h3.2v11H3.5zM9.3 2.5h3.2v11H9.3z"/></svg>';
 const spotUri = embed => { const m = /\/embed\/(\w+)\/(\w+)/.exec(embed || ''); return m ? 'spotify:' + m[1] + ':' + m[2] : ''; };
 const partySongIds = () => { const ids = []; String(S.main.musicSongs || '').replace(/(?:open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/|spotify:track:)([A-Za-z0-9]{22})/g, (m, id) => { if (!ids.includes(id)) ids.push(id); }); return ids; };
@@ -1006,6 +1012,7 @@ function loadTrack(uri) {
       const f = mp.engine && mp.engine.querySelector('iframe'); if (f) { f.title = 'Spotify (plays the party music)'; f.tabIndex = -1; }
       ctl.addListener('ready', () => { if (mp.pendingPlay) playNow('play'); });
       ctl.addListener('playback_update', onPlayback);
+      ctl.addListener('playback_started', e => { const u = e && e.data && e.data.playingURI; if (u && /^spotify:track:/.test(u) && u !== mp.track) { mp.track = u; lookupTitle(u); paintMusic(); } });
       if (mp.uri !== uri) { try { ctl.loadUri(mp.uri); } catch (e) {} }
       clearTimeout(mp.playT); mp.playT = setTimeout(() => { if (mp.pendingPlay) playNow('play'); }, 1500);
     });
@@ -1060,7 +1067,9 @@ function lookupTitle(uri) {
 function songName() {
   const u = mp.track;
   if (u && mp.titles[u]) return mp.titles[u];
-  if (mp.src !== spotifyEmbed(PARTY_PLAYLIST) || !u) return '';
+  if (mp.src !== spotifyEmbed(PARTY_PLAYLIST)) return '';
+  if (mp.st && mp.st.duration > 31000) { const byLen = songByLength(mp.st.duration); if (byLen) return byLen; }
+  if (!u) return '';
   const ids = partySongIds(), id = u.split(':')[2];
   // pasted straight from the playlist, the links are in the playlist's order
   if (ids.length === PARTY_SONGS.length && ids.includes(id)) return PARTY_SONGS[ids.indexOf(id)];
